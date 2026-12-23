@@ -11,8 +11,14 @@ class RepeatTest {
     private fun day(text: String) = LocalDate.parse(text)
     private fun item(repeat: Repeat, anchor: String, first: Boolean = false) = Item(
         name = "Test", kind = Kind.BILL, amount = 1000, category = Category.OTHER,
-        repeatUnit = repeat.unit, repeatEvery = repeat.every, anchor = day(anchor), startsOnAnchor = first,
+        schedule = Schedule(repeatUnit = repeat.unit, repeatEvery = repeat.every, anchor = day(anchor), startsOnAnchor = first),
     )
+
+    private val england = HolidayRegion.ENGLAND_WALES
+    private fun Item.dates(from: LocalDate, to: LocalDate) = schedule.payments(from, to, money, emptyList(), england).map { it.date }
+    private fun Item.nextDate(today: LocalDate) = schedule.upcoming(today, 1, money, emptyList(), england).single().date
+    private fun Repeat.yearly(amount: Money) = Schedule(repeatUnit = unit, repeatEvery = every, anchor = day("2027-01-05")).yearly(amount)
+    private fun Repeat.monthly(amount: Money) = Schedule(repeatUnit = unit, repeatEvery = every, anchor = day("2027-01-05")).monthly(amount)
 
     @Test
     fun `the 31st uses the last day of short months and then comes back`() {

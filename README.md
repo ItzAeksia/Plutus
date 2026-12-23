@@ -1,16 +1,16 @@
 # Plutus
 
-A subscription and bill tracker for Android. It shows what's going out each month, and never asks for a bank login. No ads, no accounts, no internet access.
+A subscription and bill tracker for Android. It shows what's leaving before you're next paid and what's going out each month, and never asks for a bank login. No ads, no accounts, no internet access.
 
-| This month | Two currencies | Themes |
-| --- | --- | --- |
-| ![Home screen](docs/home.png) | ![A light theme with two currencies](docs/home-light.png) | ![Theme settings](docs/settings.png) |
+| This month | Two currencies |
+| --- | --- |
+| ![Home screen](docs/home.png) | ![A light theme with two currencies](docs/home-light.png) |
 
 Plutus is named after the Greek god of wealth. The icon is the letter pi, the first in his name, built from two stacks of coins.
 
 > Get the APK from [Releases](https://github.com/ItzAeksia/Plutus/releases).
 >
-> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills and totals. Paydays, reminders and receipts come next.
+> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals and paydays. Reminders and receipts come next.
 
 ## What it does now
 
@@ -18,10 +18,25 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 - Name, amount, currency, category, payment method, notes and a link to where you cancel
 - Suggests common UK services as you type. Names only, because prices go out of date
-- Weekly, fortnightly, every 4 weeks, monthly, quarterly, yearly, or any number of weeks, months or years
-- Handles short months: something due on the 31st moves to the last day, then goes back to the 31st
 - Pause, cancel, restart or archive anything, with its history kept
 - Filter the list, and sort it by next date, cost or name
+
+**Paydays**
+
+- Shows what's leaving before your next payday, and what's left after bills
+- Add as many sources of pay as you like, each with its own dates. Pick which one starts a new period
+- Amounts are only ever what you type in, and you can leave them blank
+- Type your bank balance to correct what's left. It lasts until your next main payday
+- Irregular pay works too: you enter each payday
+
+**Dates, for bills and pay alike**
+
+- Weekly, fortnightly, every 4 weeks, monthly, quarterly, yearly, or any number of weeks, months or years
+- Last working day, last day of the month, a weekday such as the last Friday, working days before the end, or twice a month
+- Moves to the working day before or after a weekend or bank holiday, if you want. Knows the bank holidays in England and Wales, Scotland, and Northern Ireland
+- Skip months, such as council tax paid over 10 months
+- Move a single payment or payday, or change its amount, without touching the rest
+- Handles short months: something due on the 31st moves to the last day, then goes back to the 31st
 
 **Totals**
 
@@ -46,15 +61,17 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - **There's no backup yet.** Uninstalling Plutus or losing your phone loses your entries. A password-protected backup is planned.
 - Cancelling something in Plutus only changes Plutus. You still need to cancel with the company.
 - Changing an amount changes it for earlier payments this month too, until dated price changes arrive.
-- A year counts as 52 weeks or 12 months.
+- Something due on payday itself isn't counted as leaving before it.
+- "Left after bills" only knows about the bills you've added, not food shopping or other spending. That comes with receipts.
+- Bank holidays are built in up to the end of 2028. After that, only weekends count until you update.
+- A year counts as 52 weeks or 12 months, less any months you skip.
 
 ## Coming next
 
-1. Pay schedules, and what's leaving before you're paid
-2. Reminders, free trials, contract end dates, expiring cards and price changes
-3. Receipts read from a photo on the phone, and one-off spending
-4. Shared costs, money saved, and "what if I cancelled these?"
-5. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
+1. Reminders, free trials, contract end dates, expiring cards and price changes
+2. Receipts read from a photo on the phone, and one-off spending
+3. Shared costs, money saved, and "what if I cancelled these?"
+4. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
 
 ## Build it yourself
 

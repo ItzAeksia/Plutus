@@ -23,24 +23,24 @@ data class CurrencyTotals(
 )
 
 /** Totals for each currency, never added together. [main] comes first, then the largest yearly cost. */
-fun totals(items: List<ItemWithEvents>, today: LocalDate, main: String): List<CurrencyTotals> {
+fun totals(items: List<ItemWithEvents>, today: LocalDate, main: String, region: HolidayRegion): List<CurrencyTotals> {
     val month = YearMonth.from(today)
     return items.groupBy { it.item.currency }.map { (currency, group) ->
         val payments = group.flatMap { entry ->
-            entry.payments(month.atDay(1), month.atEndOfMonth()).map { it to entry.item.money }
+            entry.payments(month.atDay(1), month.atEndOfMonth(), region).map { it.date to it.amount!! }
         }
         val active = group.filter { it.item.status == Status.ACTIVE }.map { it.item }
         CurrencyTotals(
             currency = currency,
             thisMonth = payments.map { it.second }.sum(),
             stillToLeave = payments.filter { it.first >= today }.map { it.second }.sum(),
-            monthly = active.sumOfMoney { it.repeat.monthly(it.money) },
-            yearly = active.sumOfMoney { it.repeat.yearly(it.money) },
+            monthly = active.sumOfMoney { it.schedule.monthly(it.money) },
+            yearly = active.sumOfMoney { it.schedule.yearly(it.money) },
             categories = active.groupBy { it.category }.map { (category, list) ->
                 CategoryTotal(
                     category,
-                    list.sumOfMoney { it.repeat.monthly(it.money) },
-                    list.sumOfMoney { it.repeat.yearly(it.money) },
+                    list.sumOfMoney { it.schedule.monthly(it.money) },
+                    list.sumOfMoney { it.schedule.yearly(it.money) },
                     list.size,
                 )
             }.sortedWith(compareByDescending<CategoryTotal> { it.yearly }.thenBy { it.category }),

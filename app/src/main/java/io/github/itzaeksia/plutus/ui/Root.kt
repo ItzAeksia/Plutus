@@ -54,6 +54,7 @@ import io.github.itzaeksia.plutus.MainViewModel
 import io.github.itzaeksia.plutus.Screen
 import io.github.itzaeksia.plutus.data.Settings
 import io.github.itzaeksia.plutus.model.Draft
+import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.theme.LocalShades
 
 @Composable
@@ -82,14 +83,16 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLin
         Screen.Home, Screen.Everything -> Tabs(screen, model::showTab, model::add) { space ->
             if (screen == Screen.Home) {
                 HomeScreen(
-                    model.items, model.today, settings.currency, space,
+                    model.items, model.incomes, model.balance, model.today, settings.currency, settings.region, space,
                     onOpen = { model.open(Screen.Detail(it)) },
                     onAdd = model::add,
                     onSettings = { model.open(Screen.SettingsPage) },
                     onSeeAll = { model.showTab(Screen.Everything) },
+                    onPay = { if (model.incomes.isEmpty()) model.addPay() else model.open(Screen.Pay) },
+                    onBalance = model::saveBalance,
                 )
             } else {
-                ListScreen(model.items, model.today, space, onOpen = { model.open(Screen.Detail(it)) }, onAdd = model::add)
+                ListScreen(model.items, model.today, settings.region, space, onOpen = { model.open(Screen.Detail(it)) }, onAdd = model::add)
             }
         }
         is Screen.Detail -> {
@@ -99,26 +102,52 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLin
             if (found != null && found != last) last = found
             last?.let { entry ->
                 DetailScreen(
-                    entry, model.today,
+                    entry, model.today, settings.region,
                     onBack = model::back,
                     onEdit = { model.edit(entry) },
                     onStatus = { model.setStatus(screen.id, it) },
                     onArchive = { model.setArchived(screen.id, it) },
                     onDelete = { model.delete(screen.id) },
                     onLink = onLink,
+                    onChange = model::putChange,
+                    onReset = model::deleteChange,
                 )
             }
         }
         Screen.Edit -> model.draft?.let { draft ->
             EditScreen(
-                draft, model.draftChanged, model.today,
+                draft, model.draftChanged, model.today, settings.region,
                 usedPaymentMethods = remember(model.items) { model.items.map { it.item.paymentMethod }.filter { it.isNotBlank() }.distinct().take(8) },
                 onChange = { model.draft = it },
                 onSave = model::save,
                 onClose = model::back,
             )
         }
-        Screen.SettingsPage -> SettingsScreen(settings, model::changeSettings, model::back, onLink)
+        Screen.SettingsPage -> SettingsScreen(
+            settings, model.incomes, model::changeSettings, model::back,
+            onLook = { model.open(Screen.Look) },
+            onPay = { model.open(Screen.Pay) },
+            onLink = onLink,
+        )
+        Screen.Look -> LookScreen(settings, model::changeSettings, model::back)
+        Screen.Pay -> PayScreen(
+            model.incomes, model.today, settings.region, model::back,
+            onAdd = model::addPay,
+            onEdit = model::editPay,
+            onMain = model::setMain,
+            onChange = model::putChange,
+            onReset = model::deleteChange,
+        )
+        Screen.EditPay -> model.payDraft?.let { draft ->
+            EditPayScreen(
+                draft, model.payDraftChanged, model.today, settings.region,
+                alreadyTyped = model.incomes.any { it.income.id == draft.id && it.income.schedule.type == ScheduleType.TYPED },
+                onChange = { model.payDraft = it },
+                onSave = model::savePay,
+                onDelete = { model.deletePay(draft.id) },
+                onClose = model::back,
+            )
+        }
     }
 }
 

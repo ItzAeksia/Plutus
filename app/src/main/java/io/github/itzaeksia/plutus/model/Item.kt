@@ -35,7 +35,7 @@ enum class Category(val label: String) {
     OTHER("Other"),
 }
 
-/** A subscription or bill. [anchor] is one real payment date; every other date is counted from it. */
+/** A subscription or bill. */
 @Entity(tableName = "items")
 data class Item(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -45,11 +45,7 @@ data class Item(
     val amount: Long,
     val currency: String = Currencies.DEFAULT,
     val category: Category,
-    val repeatUnit: RepeatUnit,
-    val repeatEvery: Int,
-    val anchor: LocalDate,
-    /** True when nothing was paid before [anchor]. */
-    val startsOnAnchor: Boolean = false,
+    @Embedded val schedule: Schedule,
     val paymentMethod: String = "",
     val cancelLink: String = "",
     val notes: String = "",
@@ -57,7 +53,6 @@ data class Item(
     val archived: Boolean = false,
 ) {
     val money: Money get() = Money(amount)
-    val repeat: Repeat get() = Repeat(repeatUnit, repeatEvery)
 }
 
 enum class EventType(val label: String) {
@@ -86,6 +81,7 @@ data class Event(
 data class ItemWithEvents(
     @Embedded val item: Item,
     @Relation(parentColumn = "id", entityColumn = "itemId") val events: List<Event>,
+    @Relation(parentColumn = "id", entityColumn = "itemId") val changes: List<Change> = emptyList(),
 ) {
     /**
      * Whether payments were still being taken on [date]. A payment due on the day something is paused or
@@ -99,10 +95,14 @@ data class ItemWithEvents(
     }
 
     /** Payments between two dates, both included, leaving out any that fell while it was paused or cancelled. */
-    fun payments(from: LocalDate, to: LocalDate): List<LocalDate> = item.dates(from, to).filter(::activeOn)
+    fun payments(from: LocalDate, to: LocalDate, region: HolidayRegion): List<Payment> =
+        item.schedule.payments(from, to, item.money, changes, region).filter { activeOn(it.date) }
 
-    /** The next payment, or null while it's paused or cancelled. */
-    fun nextPayment(today: LocalDate): LocalDate? = if (item.status == Status.ACTIVE) item.nextDate(today) else null
+    /** The next few payments. None while it's paused or cancelled. */
+    fun upcoming(today: LocalDate, count: Int, region: HolidayRegion): List<Payment> =
+        if (item.status == Status.ACTIVE) item.schedule.upcoming(today, count, item.money, changes, region) else emptyList()
+
+    fun nextPayment(today: LocalDate, region: HolidayRegion): Payment? = upcoming(today, 1, region).firstOrNull()
 
     private companion object {
         val SWITCHES = setOf(EventType.PAUSED, EventType.RESUMED, EventType.CANCELLED, EventType.RESTARTED)

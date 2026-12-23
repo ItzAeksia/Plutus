@@ -2,7 +2,7 @@ package io.github.itzaeksia.plutus.model
 
 import java.time.LocalDate
 
-enum class HolidayRegion { ENGLAND_WALES, SCOTLAND, NORTHERN_IRELAND }
+enum class HolidayRegion(val label: String) { ENGLAND_WALES("England and Wales"), SCOTLAND("Scotland"), NORTHERN_IRELAND("Northern Ireland") }
 
 /** GOV.UK bank-holidays, checked 2026-10-07. Bundled for offline use; no inference outside coverage. */
 object BankHolidays {

@@ -39,9 +39,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.itzaeksia.plutus.model.Balance
 import io.github.itzaeksia.plutus.model.CategoryTotal
 import io.github.itzaeksia.plutus.model.CurrencyTotals
+import io.github.itzaeksia.plutus.model.HolidayRegion
+import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.ItemWithEvents
+import io.github.itzaeksia.plutus.model.LeftOver
+import io.github.itzaeksia.plutus.model.Outlook
+import io.github.itzaeksia.plutus.model.mainSource
+import io.github.itzaeksia.plutus.model.outlook
 import io.github.itzaeksia.plutus.model.totals
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
@@ -53,19 +60,26 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     items: List<ItemWithEvents>,
+    incomes: List<IncomeWithChanges>,
+    balance: Balance?,
     today: LocalDate,
     mainCurrency: String,
+    region: HolidayRegion,
     bottomSpace: PaddingValues,
     onOpen: (Long) -> Unit,
     onAdd: () -> Unit,
     onSettings: () -> Unit,
     onSeeAll: () -> Unit,
+    onPay: () -> Unit,
+    onBalance: (Balance?) -> Unit,
 ) {
     val shades = LocalShades.current
-    val all = remember(items, today, mainCurrency) { totals(items, today, mainCurrency) }
-    val upcoming = remember(items, today) {
-        items.mapNotNull { entry -> entry.nextPayment(today)?.let { it to entry } }.sortedBy { it.first }.take(5)
+    val all = remember(items, today, mainCurrency, region) { totals(items, today, mainCurrency, region) }
+    val payday = remember(items, incomes, balance, today, region) { outlook(items, incomes, balance, today, region) }
+    val upcoming = remember(items, today, region) {
+        items.mapNotNull { entry -> entry.nextPayment(today, region)?.let { it.date to entry } }.sortedBy { it.first }.take(5)
     }
+    var typingBalance by rememberSaveable { mutableStateOf(false) }
     var yearly by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
@@ -93,7 +107,11 @@ fun HomeScreen(
             item { EmptyScreen("Nothing going out", "Everything you've added is paused or cancelled.", "Add another", onAdd) }
             return@LazyColumn
         }
-        items(all, key = { "total " + it.currency }) { MonthCard(it, today) }
+        if (payday != null) item(key = "payday") {
+            PaydayCard(payday, mainSource(incomes)?.income?.currency ?: mainCurrency, today, onPay) { typingBalance = true }
+        }
+        items(all, key = { "total " + it.currency }) { MonthCard(it, today, quiet = payday != null) }
+        if (payday == null) item(key = "pay prompt") { PayPrompt(onPay) }
         if (upcoming.isNotEmpty()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -104,7 +122,7 @@ fun HomeScreen(
                 }
             }
             items(upcoming, key = { "next " + it.second.item.id }) { (_, entry) ->
-                ItemRow(entry, today, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onOpen(entry.item.id) }
+                ItemRow(entry, today, region, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onOpen(entry.item.id) }
             }
         }
         if (all.any { it.activeCount > 0 }) {
@@ -117,42 +135,124 @@ fun HomeScreen(
             items(all.filter { it.activeCount > 0 }, key = { "where " + it.currency }) { Breakdown(it, yearly, showCurrency = all.size > 1) }
         }
     }
+
+    if (typingBalance) BalanceDialog(balance, mainSource(incomes)?.income?.currency ?: mainCurrency, today, { typingBalance = false }, onBalance)
 }
 
-/** The headline: this month, and how much of it is still to come. */
+/** This month, and how much of it is still to come. [quiet] once the payday card is the headline. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MonthCard(total: CurrencyTotals, today: LocalDate) {
+private fun MonthCard(total: CurrencyTotals, today: LocalDate, quiet: Boolean) {
     val shades = LocalShades.current
     fun money(amount: Money) = Currencies.format(amount, total.currency)
     val month = today.month.getDisplayName(TextStyle.FULL, Locale.UK)
     val gone = total.thisMonth - total.stillToLeave
     val target = if (total.thisMonth.isZero) 0f else (gone.pence.toDouble() / total.thisMonth.pence).toFloat()
     val part = grow(target)
-    val soft = Color.White.copy(alpha = 0.94f)
-    Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(CardShape).background(shades.shadedGradient).padding(22.dp),
-    ) {
+    val strong = if (quiet) shades.text else Color.White
+    val soft = if (quiet) shades.muted else Color.White.copy(alpha = 0.94f)
+    val back = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(CardShape)
+    Column((if (quiet) back.background(shades.surface) else back.background(shades.shadedGradient)).padding(if (quiet) 18.dp else 22.dp)) {
         Column(Modifier.says("Going out in $month, ${money(total.thisMonth)}. ${money(total.stillToLeave)} still to leave.")) {
             Text("Going out in $month", color = soft, style = MaterialTheme.typography.bodyLarge)
             Text(
                 money(total.thisMonth),
-                color = Color.White,
-                style = if (money(total.thisMonth).length > 10) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
+                color = strong,
+                style = if (quiet || money(total.thisMonth).length > 10) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f))) {
-                Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(CircleShape).background(Color.White))
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(if (quiet) shades.raised else Color.White.copy(alpha = 0.28f))) {
+                val filled = Modifier.fillMaxWidth(part).fillMaxHeight().clip(CircleShape)
+                Box(if (quiet) filled.background(shades.bars) else filled.background(Color.White))
             }
             Spacer(Modifier.height(10.dp))
             // Goes onto two lines when large text or large amounts need it.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${money(gone)} gone", Modifier.padding(end = 16.dp), color = soft, style = MaterialTheme.typography.bodyMedium)
-                Text("${money(total.stillToLeave)} still to leave", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Text("${money(total.stillToLeave)} still to leave", color = strong, style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+}
+
+/** The headline once pay is set up: what goes before the next payday, and what that leaves. */
+@Composable
+private fun PaydayCard(outlook: Outlook, currency: String, today: LocalDate, onPay: () -> Unit, onBalance: () -> Unit) {
+    val shades = LocalShades.current
+    val soft = Color.White.copy(alpha = 0.94f)
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(CardShape).background(shades.shadedGradient)) {
+        val next = outlook.nextPayday
+        if (next == null) {
+            Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open pay", onClick = onPay).padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("When are you next paid?", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                Text("Add your next payday to see what's leaving before it.", color = soft, style = MaterialTheme.typography.bodyLarge)
+            }
+            return@Column
+        }
+        val amount = Currencies.format(outlook.leaving.firstOrNull { it.currency == currency }?.amount ?: Money.ZERO, currency)
+        val others = outlook.leaving.filter { it.currency != currency }.joinToString(" and ") { Currencies.format(it.amount, it.currency) }
+        val payday = "${next.away(today)}, ${next.short(today)}".takeIf { next.away(today) != next.short(today) } ?: next.short(today)
+        Column(
+            Modifier.fillMaxWidth().clickable(onClickLabel = "Open pay", onClick = onPay)
+                .says("Leaving before payday, $amount${if (others.isEmpty()) "" else " and $others"}. Next payday ${outlook.paidBy.joinToString(" and ")}, $payday.")
+                .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 16.dp),
+        ) {
+            Text("Leaving before payday", color = soft, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                amount, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = if (amount.length > 10) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
+            )
+            if (others.isNotEmpty()) Text("and $others", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
+            if (outlook.paidToday.isNotEmpty()) Text("Payday today: ${outlook.paidToday.joinToString(" and ")}", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text("${outlook.paidBy.joinToString(" and ")}: $payday", color = soft, style = MaterialTheme.typography.bodyLarge)
+        }
+        outlook.leftOver?.let { LeftRow(it, today, onBalance) }
+    }
+}
+
+@Composable
+private fun LeftRow(left: LeftOver, today: LocalDate, onClick: () -> Unit) {
+    fun money(amount: Money) = Currencies.format(amount, left.currency)
+    val soft = Color.White.copy(alpha = 0.94f)
+    val label = if (left.amount.isNegative) "Short after bills" else "Left after bills"
+    val notes = listOfNotNull(
+        "Until ${left.until.short(today)}",
+        left.balanceDate?.let { "from your balance on ${it.short(today)}" },
+        "counting ${money(left.stillToCome)} still to come in".takeIf { left.stillToCome.isPositive },
+        "not counting ${left.uncounted.joinToString(" or ")}, which has no amount".takeIf { left.uncounted.isNotEmpty() },
+    ).joinToString(", ")
+    Row(
+        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.16f)).clickable(onClickLabel = "Enter your balance", onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = soft, style = MaterialTheme.typography.bodyMedium)
+            Text(money(left.amount.abs()), color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text(notes, color = soft, style = MaterialTheme.typography.bodySmall)
+        }
+        GlyphIcon(Glyph.EDIT, Color.White, size = 20.dp)
+    }
+}
+
+@Composable
+private fun PayPrompt(onClick: () -> Unit) {
+    val shades = LocalShades.current
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(CardShape).background(shades.surface)
+            .clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(42.dp).clip(TileShape).background(shades.raised), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CALENDAR, shades.main, size = 22.dp) }
+        Column(Modifier.weight(1f)) {
+            Text("When are you paid?", color = shades.text, style = MaterialTheme.typography.titleMedium)
+            Text("See what's leaving before payday", color = shades.muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        GlyphIcon(Glyph.CHEVRON, shades.muted, size = 20.dp)
     }
 }
 

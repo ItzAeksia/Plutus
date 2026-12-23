@@ -1,0 +1,65 @@
+package io.github.itzaeksia.plutus.data
+
+import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.itzaeksia.plutus.model.Category
+import io.github.itzaeksia.plutus.model.EventType
+import io.github.itzaeksia.plutus.model.Item
+import io.github.itzaeksia.plutus.model.Kind
+import io.github.itzaeksia.plutus.model.RepeatUnit
+import io.github.itzaeksia.plutus.model.Schedule
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.LocalDate
+import kotlin.test.assertEquals
+
+/** Updating the app must never lose or change what someone has entered. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+class UpgradeTest {
+    @Test
+    fun `data from 0_1_0 comes through unchanged`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val file = context.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }
+        val schema = JSONObject(File("schemas/io.github.itzaeksia.plutus.data.PlutusDatabase/1.json").readText()).getJSONObject("database")
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            val tables = schema.getJSONArray("entities")
+            for (i in 0 until tables.length()) {
+                val table = tables.getJSONObject(i)
+                val name = table.getString("tableName")
+                old.execSQL(table.getString("createSql").replace("\${TABLE_NAME}", name))
+                val indices = table.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) old.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", name))
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) old.execSQL(setup.getString(i))
+            old.execSQL(
+                "INSERT INTO items (id, name, kind, amount, currency, category, repeatUnit, repeatEvery, anchor, startsOnAnchor, paymentMethod, cancelLink, notes, status, archived) " +
+                    "VALUES (7, 'Rent', 'BILL', 82550, 'GBP', 'HOUSING', 'WEEK', 4, 20845, 1, 'Monzo', '', 'Flat 2', 'ACTIVE', 0)",
+            )
+            old.execSQL("INSERT INTO events (id, itemId, type, date) VALUES (3, 7, 'ADDED', 20810)")
+            old.version = 1
+        }
+        val database = Room.databaseBuilder(context, PlutusDatabase::class.java, "old.db").allowMainThreadQueries().build()
+        val entry = database.items().watchAll().first().single()
+        assertEquals(
+            Item(
+                7, "Rent", Kind.BILL, 82_550, "GBP", Category.HOUSING,
+                Schedule(repeatUnit = RepeatUnit.WEEK, repeatEvery = 4, anchor = LocalDate.ofEpochDay(20_845), startsOnAnchor = true),
+                paymentMethod = "Monzo", notes = "Flat 2",
+            ),
+            entry.item,
+        )
+        assertEquals(listOf(EventType.ADDED), entry.events.map { it.type })
+        assertEquals(emptyList(), database.pay().watchIncomes().first())
+        database.close()
+    }
+}

@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,11 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.Event
+import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.model.ItemWithEvents
-import io.github.itzaeksia.plutus.model.Repeat
+import io.github.itzaeksia.plutus.model.Payment
 import io.github.itzaeksia.plutus.model.Status
-import io.github.itzaeksia.plutus.model.upcoming
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
@@ -41,16 +43,20 @@ import java.time.LocalDate
 fun DetailScreen(
     entry: ItemWithEvents,
     today: LocalDate,
+    region: HolidayRegion,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onStatus: (Status) -> Unit,
     onArchive: (Boolean) -> Unit,
     onDelete: () -> Unit,
     onLink: (String) -> Unit,
+    onChange: (Change) -> Unit,
+    onReset: (Change) -> Unit,
 ) {
     val shades = LocalShades.current
     val item = entry.item
-    val next = entry.nextPayment(today)
+    val next = remember(entry, today, region) { entry.upcoming(today, 3, region) }
+    var changing by remember { mutableStateOf<Payment?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -72,10 +78,10 @@ fun DetailScreen(
 
             Card {
                 Text(Currencies.format(item.money, item.currency), color = shades.text, style = MaterialTheme.typography.displayMedium)
-                Text(item.repeat.label, color = shades.muted, style = MaterialTheme.typography.bodyLarge)
+                Text(item.schedule.label, color = shades.muted, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    (if (item.repeat == Repeat.MONTHLY) "" else "${Currencies.format(item.repeat.monthly(item.money), item.currency)} a month on average, ") +
-                        "${Currencies.format(item.repeat.yearly(item.money), item.currency)} a year",
+                    (if (item.schedule.yearly(item.money) == item.money * 12) "" else "${Currencies.format(item.schedule.monthly(item.money), item.currency)} a month on average, ") +
+                        "${Currencies.format(item.schedule.yearly(item.money), item.currency)} a year",
                     Modifier.padding(top = 8.dp),
                     color = shades.muted,
                     style = MaterialTheme.typography.bodyMedium,
@@ -83,16 +89,10 @@ fun DetailScreen(
             }
 
             Card {
-                if (next != null) {
+                if (item.status == Status.ACTIVE) {
                     CardTitle(Glyph.CALENDAR, "Next payments")
-                    val soon = item.upcoming(today, 3)
-                    soon.forEachIndexed { index, date ->
-                        Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                            Text(date.short(today), Modifier.weight(1f), color = shades.text, style = if (index == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
-                            val away = date.away(today)
-                            if (away != date.short(today)) Text(away, color = shades.muted, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    PaymentRows(next, item.currency, today, "No payments coming", showAmounts = next.any { it.amount != item.money }) { changing = it }
+                    Text("Tap a date to move it or change its amount.", Modifier.padding(top = 6.dp), color = shades.muted, style = MaterialTheme.typography.bodySmall)
                 } else {
                     CardTitle(if (item.status == Status.PAUSED) Glyph.PAUSE else Glyph.STOP, item.status.label)
                     Text("It isn't counted in your totals. Its details and history are kept.", Modifier.padding(top = 8.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)
@@ -144,6 +144,20 @@ fun DetailScreen(
                 QuietButton("Delete", Modifier.weight(1f), Glyph.DELETE, shades.bad) { asking = true }
             }
         }
+    }
+
+    changing?.let { payment ->
+        ChangeDialog(
+            title = item.name,
+            payment = payment,
+            usual = item.money,
+            currency = item.currency,
+            today = today,
+            resetLabel = "Back to normal",
+            hint = "Use 0 to skip this one",
+            onReset = { entry.changes.firstOrNull { it.nominal == payment.nominal }?.let(onReset) },
+            onClose = { changing = null },
+        ) { date, amount -> onChange(Change(itemId = item.id, nominal = payment.nominal, date = date, amount = amount?.pence)) }
     }
 
     if (asking) Ask(

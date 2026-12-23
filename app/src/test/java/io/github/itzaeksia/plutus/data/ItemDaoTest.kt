@@ -8,8 +8,13 @@ import io.github.itzaeksia.plutus.model.Category
 import io.github.itzaeksia.plutus.model.EventType
 import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.Kind
-import io.github.itzaeksia.plutus.model.RepeatUnit
+import io.github.itzaeksia.plutus.model.Schedule
+import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.model.Status
+import io.github.itzaeksia.plutus.model.WeekendRule
+import io.github.itzaeksia.plutus.model.Balance
+import io.github.itzaeksia.plutus.model.Change
+import io.github.itzaeksia.plutus.model.Income
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -20,6 +25,7 @@ import org.robolectric.annotation.Config
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Same tables and queries as the app, without the encryption, which needs a real phone. */
@@ -30,8 +36,8 @@ class ItemDaoTest {
     private val dao get() = database.items()
     private val today = LocalDate.parse("2026-12-23")
     private val rent = Item(
-        name = "Rent", kind = Kind.BILL, amount = 82_550, category = Category.HOUSING, repeatUnit = RepeatUnit.MONTH, repeatEvery = 1,
-        anchor = LocalDate.parse("2027-01-31"), startsOnAnchor = true, paymentMethod = "Monzo", cancelLink = "https://example.com", notes = "Flat 2\n£ € 日本",
+        name = "Rent", kind = Kind.BILL, amount = 82_550, category = Category.HOUSING,
+        schedule = Schedule(ScheduleType.TWICE, anchor = LocalDate.parse("2027-01-31"), startsOnAnchor = true, dayA = 3, weekend = WeekendRule.AFTER, skipMonths = 6), paymentMethod = "Monzo", cancelLink = "https://example.com", notes = "Flat 2\n£ € 日本",
     )
 
     @Before
@@ -75,5 +81,34 @@ class ItemDaoTest {
         dao.delete(id)
         assertEquals(emptyList(), dao.watchAll().first())
         database.query("SELECT COUNT(*) FROM events", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+    }
+
+    @Test
+    fun `pay, its changes and the main choice are kept`() = runTest {
+        val pay = database.pay()
+        val monthly = Income(name = "School", amount = null, schedule = Schedule(anchor = today))
+        pay.save(monthly, null)
+        pay.save(monthly.copy(name = "Casual", schedule = Schedule(ScheduleType.TYPED, anchor = today)), today.plusDays(9))
+        val (school, casual) = pay.watchIncomes().first()
+        assertEquals(monthly.copy(id = school.income.id), school.income)
+        assertEquals(listOf(today.plusDays(9)), casual.changes.map { it.date })
+        pay.setMain(casual.income.id)
+        assertEquals(listOf(false, true), pay.watchIncomes().first().map { it.income.isMain })
+        // Changing the same payday twice leaves one change.
+        pay.put(Change(incomeId = school.income.id, nominal = today, date = today.minusDays(1)))
+        pay.put(Change(incomeId = school.income.id, nominal = today, date = today, amount = 0))
+        assertEquals(listOf<Long?>(0), pay.watchIncomes().first().first().changes.map { it.amount })
+        pay.delete(school.income.id)
+        assertEquals(1, pay.watchIncomes().first().single().changes.size)
+    }
+
+    @Test
+    fun `there's only ever one balance`() = runTest {
+        val pay = database.pay()
+        pay.put(Balance(amount = 500, currency = "GBP", date = today))
+        pay.put(Balance(amount = -200, currency = "GBP", date = today))
+        assertEquals(-200, pay.watchBalance().first()?.amount)
+        pay.clearBalance()
+        assertNull(pay.watchBalance().first())
     }
 }

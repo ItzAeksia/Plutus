@@ -20,13 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +45,9 @@ import androidx.compose.ui.unit.sp
 import io.github.itzaeksia.plutus.BuildConfig
 import io.github.itzaeksia.plutus.data.ReadingFont
 import io.github.itzaeksia.plutus.data.Settings
+import io.github.itzaeksia.plutus.model.BankHolidays
+import io.github.itzaeksia.plutus.model.HolidayRegion
+import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.theme.Fonts
 import io.github.itzaeksia.plutus.theme.LocalShades
@@ -56,9 +57,16 @@ import kotlin.math.roundToInt
 
 const val SOURCE_CODE = "https://github.com/ItzAeksia/Plutus"
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onLink: (String) -> Unit) {
+fun SettingsScreen(
+    settings: Settings,
+    incomes: List<IncomeWithChanges>,
+    onChange: ((Settings) -> Settings) -> Unit,
+    onBack: () -> Unit,
+    onLook: () -> Unit,
+    onPay: () -> Unit,
+    onLink: (String) -> Unit,
+) {
     val shades = LocalShades.current
     var pickingCurrency by rememberSaveable { mutableStateOf(false) }
 
@@ -66,28 +74,75 @@ fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Uni
         TopBar("Settings", onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val themes = if (settings.followPhone) "${settings.night.label} and ${settings.day.label}" else settings.single.label
+            SettingRow("Look", "$themes, ${settings.font.label.replaceFirstChar { it.lowercase() }.takeIf { settings.font == ReadingFont.PHONE } ?: settings.font.label}", onClick = onLook)
+            SettingRow("Pay", if (incomes.isEmpty()) "Add when you're paid" else incomes.joinToString(", ") { it.income.name }, onClick = onPay)
+            SettingRow("Main currency", "Shown first, and used for anything new", settings.currency) { pickingCurrency = true }
+
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle("Bank holidays")
+                Switcher(HolidayRegion.entries.map { it to it.label }, settings.region, Modifier.fillMaxWidth()) { region -> onChange { it.copy(region = region) } }
+                Text(
+                    "Used to move paydays and bills. Plutus knows them up to the end of ${BankHolidays.years.last}. After that, only weekends count until you update.",
+                    color = shades.muted, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            SectionTitle("About", Modifier.padding(top = 14.dp))
+            Card {
+                Text("Plutus ${BuildConfig.VERSION_NAME}", color = shades.text, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Made by ItzAeksia. Free and open source under the GPL, version 3 or later. No ads, no accounts, and no permission to use the internet, so what you enter stays on this phone.",
+                    Modifier.padding(top = 6.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium,
+                )
+                Box(Modifier.padding(top = 4.dp).clip(TileShape).clickable { onLink(SOURCE_CODE) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    Text("Source code", color = shades.link, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+    if (pickingCurrency) PickCurrency(settings.currency, { pickingCurrency = false }) { code -> onChange { it.copy(currency = code) } }
+}
+
+@Composable
+private fun SettingRow(title: String, about: String, value: String? = null, onClick: () -> Unit) {
+    val shades = LocalShades.current
+    Row(
+        Modifier.fillMaxWidth().clip(CardShape).background(shades.surface).clickable(role = Role.Button, onClick = onClick).padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = shades.text, style = MaterialTheme.typography.titleMedium)
+            Text(about, color = shades.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (value != null) Text(value, color = shades.main, style = MaterialTheme.typography.titleMedium)
+        GlyphIcon(Glyph.CHEVRON, shades.muted, size = 20.dp)
+    }
+}
+
+/** Themes, fonts and text size, laid out as they are in Ogma. */
+@Composable
+fun LookScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+    val shades = LocalShades.current
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Look", onBack)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SectionTitle("Theme", Modifier.padding(top = 6.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(TileShape).toggleable(settings.followPhone, role = Role.Switch) { on -> onChange { it.copy(followPhone = on) } }.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = 14.dp)) {
-                    Text("Match my phone", color = shades.text, style = MaterialTheme.typography.bodyLarge)
-                    Text("One theme for day and one for night", color = shades.muted, style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(settings.followPhone, onCheckedChange = null)
-            }
+            SwitchRow("Match my phone", "One theme for dark mode, another for light mode", settings.followPhone) { on -> onChange { it.copy(followPhone = on) } }
             if (settings.followPhone) {
-                Samples("By day", Palette.lightOnes + Palette.darkOnes, settings.day) { picked -> onChange { it.copy(day = picked) } }
-                Samples("By night", Palette.darkOnes + Palette.lightOnes, settings.night) { picked -> onChange { it.copy(night = picked) } }
+                Samples("When your phone is dark", Palette.darkOnes, settings.night) { picked -> onChange { it.copy(night = picked) } }
+                Samples("When your phone is light", Palette.lightOnes, settings.day) { picked -> onChange { it.copy(day = picked) } }
             } else {
                 Samples("Dark", Palette.darkOnes, settings.single) { picked -> onChange { it.copy(single = picked) } }
                 Samples("Light", Palette.lightOnes, settings.single) { picked -> onChange { it.copy(single = picked) } }
             }
 
-            SectionTitle("Text", Modifier.padding(top = 14.dp))
+            SectionTitle("Font", Modifier.padding(top = 10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (font in ReadingFont.entries) {
                     val on = font == settings.font
@@ -116,40 +171,15 @@ fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Uni
                 steps = 7,
                 onValueChangeFinished = { onChange { it.copy(textScale = (size * 10).roundToInt() / 10f) } },
             )
-
-            SectionTitle("Money", Modifier.padding(top = 6.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(TileShape).background(shades.surface).clickable { pickingCurrency = true }.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Main currency", color = shades.text, style = MaterialTheme.typography.bodyLarge)
-                    Text("Shown first, and used for anything new", color = shades.muted, style = MaterialTheme.typography.bodySmall)
-                }
-                Text(settings.currency, color = shades.main, style = MaterialTheme.typography.titleMedium)
-            }
-
-            SectionTitle("About", Modifier.padding(top = 14.dp))
-            Card {
-                Text("Plutus ${BuildConfig.VERSION_NAME}", color = shades.text, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Made by ItzAeksia. Free and open source under the GPL, version 3 or later. No ads, no accounts, and no permission to use the internet, so what you enter stays on this phone.",
-                    Modifier.padding(top = 6.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium,
-                )
-                Box(Modifier.padding(top = 4.dp).clip(TileShape).clickable { onLink(SOURCE_CODE) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                    Text("Source code", color = shades.link, style = MaterialTheme.typography.labelLarge)
-                }
-            }
         }
     }
-    if (pickingCurrency) PickCurrency(settings.currency, { pickingCurrency = false }) { code -> onChange { it.copy(currency = code) } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Samples(title: String, palettes: List<Palette>, chosen: Palette, onPick: (Palette) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = LocalShades.current.muted, style = MaterialTheme.typography.labelMedium)
+        Text(title, color = LocalShades.current.text, style = MaterialTheme.typography.titleMedium)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

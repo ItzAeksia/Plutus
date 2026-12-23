@@ -9,7 +9,8 @@ import kotlin.test.assertTrue
 
 class DraftTest {
     private val today = LocalDate.parse("2026-12-23")
-    private val good = Draft(name = " Netflix ", amount = "£12.99", date = today)
+    private val england = HolidayRegion.ENGLAND_WALES
+    private val good = Draft(name = " Netflix ", amount = "£12.99", schedule = ScheduleDraft(date = today))
 
     @Test
     fun `a filled in form becomes an item`() {
@@ -26,7 +27,7 @@ class DraftTest {
         assertEquals("Enter the amount", good.copy(amount = "").amountError)
         assertNotNull(good.copy(amount = "0").amountError)
         assertNotNull(good.copy(amount = "9,99").amountError)
-        for (every in listOf("", "0", "100", "x")) assertNull(good.copy(repeatEvery = every).toItem(null), every)
+        for (every in listOf("", "0", "100", "x")) assertNull(good.copy(schedule = good.schedule.copy(every = every)).toItem(null), every)
         assertNull(good.copy(cancelLink = "not a link").toItem(null))
     }
 
@@ -40,22 +41,22 @@ class DraftTest {
     @Test
     fun `editing keeps the status, id and archive`() {
         val item = assertNotNull(good.toItem(null)).copy(id = 7, status = Status.PAUSED, archived = true)
-        val saved = assertNotNull(Draft.from(item, today).copy(amount = "13.99").toItem(item))
+        val saved = assertNotNull(Draft.from(item, today, england).copy(amount = "13.99").toItem(item))
         assertEquals(item.copy(amount = 1399), saved)
     }
 
     @Test
     fun `editing in a short month keeps the 31st`() {
-        val item = assertNotNull(good.copy(date = LocalDate.parse("2027-01-31")).toItem(null))
+        val item = assertNotNull(good.copy(schedule = ScheduleDraft(date = LocalDate.parse("2027-01-31"))).toItem(null))
         val february = LocalDate.parse("2027-02-10")
-        val saved = assertNotNull(Draft.from(item, february).toItem(item))
-        assertEquals(LocalDate.parse("2027-03-31"), saved.nextDate(LocalDate.parse("2027-03-01")))
+        val saved = assertNotNull(Draft.from(item, february, england).toItem(item))
+        assertEquals(LocalDate.parse("2027-03-31"), saved.schedule.upcoming(LocalDate.parse("2027-03-01"), 1, null, emptyList(), england).single().date)
     }
 
     @Test
     fun `an unusual repeat opens as custom`() {
-        val item = assertNotNull(good.copy(repeatEvery = "10").toItem(null))
-        assertTrue(Draft.from(item, today).customRepeat)
+        val item = assertNotNull(good.copy(schedule = good.schedule.copy(every = "10")).toItem(null))
+        assertTrue(Draft.from(item, today, england).schedule.custom)
     }
 
     @Test

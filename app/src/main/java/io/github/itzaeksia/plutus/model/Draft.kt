@@ -5,6 +5,87 @@ import io.github.itzaeksia.plutus.money.Money
 import java.net.URI
 import java.time.LocalDate
 
+/** The part of a form that says when something is paid. */
+data class ScheduleDraft(
+    val type: ScheduleType = ScheduleType.EVERY,
+    val unit: RepeatUnit = RepeatUnit.MONTH,
+    val every: String = "1",
+    /** Shows the boxes for any number of weeks, months or years. */
+    val custom: Boolean = false,
+    val date: LocalDate,
+    val startsOnDate: Boolean = false,
+    val weekday: Int = 5,
+    val nth: Int = Schedule.LAST,
+    val dayA: String = "15",
+    val dayB: String = "31",
+    val workingDays: String = "3",
+    val weekend: WeekendRule = WeekendRule.NONE,
+    val skipMonths: Int = 0,
+) {
+    val error: String?
+        get() = when {
+            type == ScheduleType.EVERY && number(every, 1..Repeat.MOST) == null -> "Use a number from 1 to ${Repeat.MOST}"
+            type == ScheduleType.TWICE && number(dayA, 1..30) == null -> "The first day needs to be from 1 to 30"
+            type == ScheduleType.TWICE && number(dayB, 2..31) == null -> "The second day needs to be from 2 to 31"
+            type == ScheduleType.TWICE && dayA.trim().toInt() >= dayB.trim().toInt() -> "Put the earlier day first"
+            type == ScheduleType.BEFORE_END && number(workingDays, 1..15) == null -> "Use a number from 1 to 15"
+            type != ScheduleType.TYPED && build().yearly(Money(1_000_000)).isZero -> "Leave at least one month it's paid in"
+            else -> null
+        }
+
+    fun toSchedule(): Schedule? = if (error == null) build() else null
+
+    /** Whether weekends and bank holidays can matter. The others already land on working days, or are typed in. */
+    val canShift: Boolean get() = type !in setOf(ScheduleType.LAST_WORKING_DAY, ScheduleType.BEFORE_END, ScheduleType.TYPED)
+
+    private fun build() = Schedule(
+        type = type,
+        repeatUnit = if (type == ScheduleType.EVERY) unit else RepeatUnit.MONTH,
+        repeatEvery = if (type == ScheduleType.EVERY) number(every, 1..Repeat.MOST) ?: 1 else 1,
+        anchor = date,
+        startsOnAnchor = startsOnDate && type != ScheduleType.TYPED,
+        weekday = weekday,
+        nth = nth,
+        dayA = number(dayA, 1..30) ?: 15,
+        dayB = number(dayB, 2..31) ?: 31,
+        workingDays = number(workingDays, 1..15) ?: 3,
+        weekend = if (canShift) weekend else WeekendRule.NONE,
+        skipMonths = if (type == ScheduleType.TYPED) 0 else skipMonths,
+    )
+
+    private fun number(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
+
+    companion object {
+        /**
+         * Shows the next date rather than the original anchor. An anchor on the 29th to 31st is kept when the
+         * next date is in a shorter month, so editing in February doesn't turn the 31st into the 28th.
+         */
+        fun from(schedule: Schedule, today: LocalDate, region: HolidayRegion): ScheduleDraft {
+            val keep = schedule.startsOnAnchor || schedule.type != ScheduleType.EVERY
+            val next = if (keep) schedule.anchor else {
+                val index = schedule.repeat.indexOnOrAfter(schedule.anchor, today)
+                val date = schedule.repeat.date(schedule.anchor, index)
+                if (schedule.repeatUnit != RepeatUnit.WEEK && date.dayOfMonth != schedule.anchor.dayOfMonth) schedule.anchor else date
+            }
+            return ScheduleDraft(
+                type = schedule.type,
+                unit = schedule.repeatUnit,
+                every = schedule.repeatEvery.toString(),
+                custom = schedule.type == ScheduleType.EVERY && schedule.repeat !in Repeat.common,
+                date = next,
+                startsOnDate = schedule.startsOnAnchor,
+                weekday = schedule.weekday,
+                nth = schedule.nth,
+                dayA = schedule.dayA.toString(),
+                dayB = schedule.dayB.toString(),
+                workingDays = schedule.workingDays.toString(),
+                weekend = schedule.weekend,
+                skipMonths = schedule.skipMonths,
+            )
+        }
+    }
+}
+
 /** What's typed into the add and edit form, before it has been checked. */
 data class Draft(
     val id: Long = 0,
@@ -15,48 +96,36 @@ data class Draft(
     val category: Category = Category.OTHER,
     /** Once someone picks a category themselves, a suggestion no longer changes it. */
     val categoryChosen: Boolean = false,
-    val repeatUnit: RepeatUnit = RepeatUnit.MONTH,
-    val repeatEvery: String = "1",
-    val customRepeat: Boolean = false,
-    val date: LocalDate,
-    val startsOnDate: Boolean = false,
+    val schedule: ScheduleDraft,
     val paymentMethod: String = "",
     val cancelLink: String = "",
     val notes: String = "",
 ) {
     val money: Money? get() = Currencies.parse(amount, currency)?.takeIf { it.isPositive }
-    val repeat: Repeat? get() = repeatEvery.trim().toIntOrNull()?.takeIf { it in 1..Repeat.MOST }?.let { Repeat(repeatUnit, it) }
 
     val nameError: String? get() = if (name.isBlank()) "Give it a name" else null
     val amountError: String?
         get() = when {
             amount.isBlank() -> "Enter the amount"
-            money == null -> "Enter an amount such as ${if (Currencies.of(currency).digits == 0) "1500" else "9.99"}"
+            money == null -> amountHint(currency)
             else -> null
         }
-    val repeatError: String? get() = if (repeat == null) "Use a number from 1 to ${Repeat.MOST}" else null
     val linkError: String? get() = if (cancelLink.isBlank() || webLink(cancelLink) != null) null else "That isn't a web address"
 
-    val isValid: Boolean get() = nameError == null && amountError == null && repeatError == null && linkError == null
+    val firstError: String? get() = nameError ?: amountError ?: schedule.error ?: linkError
 
     /** [original] keeps what the form doesn't show, such as whether the item is paused. Null if something needs fixing. */
     fun toItem(original: Item?): Item? {
-        if (!isValid) return null
-        val repeat = repeat ?: return null
+        if (firstError != null) return null
+        val schedule = schedule.toSchedule() ?: return null
         val money = money ?: return null
-        val fresh = Item(
-            name = "", kind = kind, amount = 0, category = category, repeatUnit = repeat.unit, repeatEvery = repeat.every, anchor = date,
-        )
-        return (original ?: fresh).copy(
+        return (original ?: Item(name = "", kind = kind, amount = 0, category = category, schedule = schedule)).copy(
             name = name.trim(),
             kind = kind,
             amount = money.pence,
             currency = currency,
             category = category,
-            repeatUnit = repeat.unit,
-            repeatEvery = repeat.every,
-            anchor = date,
-            startsOnAnchor = startsOnDate,
+            schedule = schedule,
             paymentMethod = paymentMethod.trim(),
             cancelLink = webLink(cancelLink).orEmpty(),
             notes = notes.trim(),
@@ -64,31 +133,21 @@ data class Draft(
     }
 
     companion object {
-        /**
-         * The form shows the next payment, not the original anchor. An anchor on the 29th to 31st is kept while
-         * it's still ahead or lands on the same day, so editing in February doesn't turn the 31st into the 28th.
-         */
-        fun from(item: Item, today: LocalDate): Draft {
-            val next = item.nextDate(today)
-            val clamped = item.repeatUnit != RepeatUnit.WEEK && next.dayOfMonth != item.anchor.dayOfMonth
-            return Draft(
-                id = item.id,
-                kind = item.kind,
-                name = item.name,
-                amount = Currencies.plain(item.money, item.currency),
-                currency = item.currency,
-                category = item.category,
-                categoryChosen = true,
-                repeatUnit = item.repeatUnit,
-                repeatEvery = item.repeatEvery.toString(),
-                customRepeat = item.repeat !in Repeat.common,
-                date = if (clamped || item.startsOnAnchor) item.anchor else next,
-                startsOnDate = item.startsOnAnchor,
-                paymentMethod = item.paymentMethod,
-                cancelLink = item.cancelLink,
-                notes = item.notes,
-            )
-        }
+        fun from(item: Item, today: LocalDate, region: HolidayRegion) = Draft(
+            id = item.id,
+            kind = item.kind,
+            name = item.name,
+            amount = Currencies.plain(item.money, item.currency),
+            currency = item.currency,
+            category = item.category,
+            categoryChosen = true,
+            schedule = ScheduleDraft.from(item.schedule, today, region),
+            paymentMethod = item.paymentMethod,
+            cancelLink = item.cancelLink,
+            notes = item.notes,
+        )
+
+        fun amountHint(currency: String) = "Enter an amount such as ${if (Currencies.of(currency).digits == 0) "1500" else "9.99"}"
 
         /** Tidies a typed web address, or returns null if it isn't one. Only http and https are ever opened. */
         fun webLink(text: String): String? {
@@ -103,5 +162,39 @@ data class Draft(
             val host = uri.host ?: return null
             return full.takeIf { uri.scheme.lowercase() in setOf("http", "https") && '.' in host }
         }
+    }
+}
+
+/** The form for somewhere pay comes from. The amount can be left blank. */
+data class IncomeDraft(
+    val id: Long = 0,
+    val name: String = "",
+    val amount: String = "",
+    val currency: String = Currencies.DEFAULT,
+    val schedule: ScheduleDraft,
+) {
+    val nameError: String? get() = if (name.isBlank()) "Give it a name, such as where you work" else null
+    val amountError: String? get() = if (amount.isBlank() || (Currencies.parse(amount, currency)?.isPositive == true)) null else Draft.amountHint(currency)
+    val firstError: String? get() = nameError ?: amountError ?: schedule.error
+
+    fun toIncome(original: Income?): Income? {
+        if (firstError != null) return null
+        val schedule = schedule.toSchedule() ?: return null
+        return (original ?: Income(name = "", amount = null, schedule = schedule)).copy(
+            name = name.trim(),
+            amount = Currencies.parse(amount, currency)?.pence,
+            currency = currency,
+            schedule = schedule,
+        )
+    }
+
+    companion object {
+        fun from(income: Income, today: LocalDate, region: HolidayRegion) = IncomeDraft(
+            id = income.id,
+            name = income.name,
+            amount = income.money?.let { Currencies.plain(it, income.currency) }.orEmpty(),
+            currency = income.currency,
+            schedule = ScheduleDraft.from(income.schedule, today, region),
+        )
     }
 }

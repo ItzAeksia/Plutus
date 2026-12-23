@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Kind
 import io.github.itzaeksia.plutus.model.Status
@@ -42,23 +43,23 @@ enum class Filter(val label: String, val emptyText: String, val keeps: (ItemWith
 enum class Order(val label: String) { NEXT("Next first"), COST("Dearest first"), NAME("A to Z") }
 
 /** Dearest compares yearly cost. Currencies aren't converted, so each one is kept together. */
-fun arrange(items: List<ItemWithEvents>, filter: Filter, order: Order, today: LocalDate): List<ItemWithEvents> {
+fun arrange(items: List<ItemWithEvents>, filter: Filter, order: Order, today: LocalDate, region: HolidayRegion): List<ItemWithEvents> {
     val name = compareBy(String.CASE_INSENSITIVE_ORDER) { entry: ItemWithEvents -> entry.item.name }
     return items.filter(filter.keeps).sortedWith(
         when (order) {
-            Order.NEXT -> compareBy<ItemWithEvents> { it.nextPayment(today) ?: LocalDate.MAX }.then(name)
-            Order.COST -> compareBy<ItemWithEvents> { it.item.currency }.thenByDescending { it.item.repeat.yearly(it.item.money) }.then(name)
+            Order.NEXT -> compareBy<ItemWithEvents> { it.nextPayment(today, region)?.date ?: LocalDate.MAX }.then(name)
+            Order.COST -> compareBy<ItemWithEvents> { it.item.currency }.thenByDescending { it.item.schedule.yearly(it.item.money) }.then(name)
             Order.NAME -> name
         },
     )
 }
 
 @Composable
-fun ListScreen(items: List<ItemWithEvents>, today: LocalDate, bottomSpace: PaddingValues, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
+fun ListScreen(items: List<ItemWithEvents>, today: LocalDate, region: HolidayRegion, bottomSpace: PaddingValues, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
     val shades = LocalShades.current
     var filter by rememberSaveable { mutableStateOf(Filter.ACTIVE) }
     var order by rememberSaveable { mutableStateOf(Order.NEXT) }
-    val shown = remember(items, filter, order, today) { arrange(items, filter, order, today) }
+    val shown = remember(items, filter, order, today, region) { arrange(items, filter, order, today, region) }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = bottomSpace) {
         item {
@@ -85,7 +86,7 @@ fun ListScreen(items: List<ItemWithEvents>, today: LocalDate, bottomSpace: Paddi
             item { Text(filter.emptyText, Modifier.padding(28.dp), color = shades.muted, style = MaterialTheme.typography.bodyLarge) }
         }
         items(shown, key = { it.item.id }) { entry ->
-            ItemRow(entry, today, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 4.dp)) { onOpen(entry.item.id) }
+            ItemRow(entry, today, region, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 4.dp)) { onOpen(entry.item.id) }
         }
     }
 }

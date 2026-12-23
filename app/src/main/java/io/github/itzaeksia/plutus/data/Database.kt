@@ -1,9 +1,11 @@
 package io.github.itzaeksia.plutus.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -11,8 +13,12 @@ import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
+import io.github.itzaeksia.plutus.model.Balance
+import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.Event
 import io.github.itzaeksia.plutus.model.EventType
+import io.github.itzaeksia.plutus.model.Income
+import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Status
@@ -83,10 +89,58 @@ abstract class ItemDao {
     }
 }
 
-@Database(entities = [Item::class, Event::class], version = 1)
+/** Pay, and changes to single payments or paydays. */
+@Dao
+abstract class PayDao {
+    @Transaction
+    @Query("SELECT * FROM incomes ORDER BY id")
+    abstract fun watchIncomes(): Flow<List<IncomeWithChanges>>
+
+    @Query("SELECT * FROM balance WHERE id = 1")
+    abstract fun watchBalance(): Flow<Balance?>
+
+    @Insert
+    abstract suspend fun insert(income: Income): Long
+
+    @Update
+    abstract suspend fun update(income: Income)
+
+    @Query("DELETE FROM incomes WHERE id = :id")
+    abstract suspend fun delete(id: Long)
+
+    @Query("UPDATE incomes SET isMain = (id = :id)")
+    abstract suspend fun setMain(id: Long)
+
+    /** Replaces any earlier change to the same payment. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(change: Change)
+
+    @Query("DELETE FROM changes WHERE id = :id")
+    abstract suspend fun deleteChange(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(balance: Balance)
+
+    @Query("DELETE FROM balance")
+    abstract suspend fun clearBalance()
+
+    /** [typed] is the first payday of irregular pay, which has no dates of its own. */
+    @Transaction
+    open suspend fun save(income: Income, typed: LocalDate?) {
+        val id = if (income.id == 0L) insert(income) else income.id.also { update(income) }
+        if (typed != null) put(Change(incomeId = id, nominal = typed, date = typed))
+    }
+}
+
+@Database(
+    entities = [Item::class, Event::class, Income::class, Change::class, Balance::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 @TypeConverters(Converters::class)
 abstract class PlutusDatabase : RoomDatabase() {
     abstract fun items(): ItemDao
+    abstract fun pay(): PayDao
 
     companion object {
         const val NAME = "plutus.db"

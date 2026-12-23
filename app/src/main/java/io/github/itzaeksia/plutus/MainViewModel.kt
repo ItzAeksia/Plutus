@@ -8,14 +8,23 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.itzaeksia.plutus.data.ItemDao
+import io.github.itzaeksia.plutus.data.PayDao
 import io.github.itzaeksia.plutus.data.PlutusDatabase
 import io.github.itzaeksia.plutus.data.Settings
+import io.github.itzaeksia.plutus.model.Balance
+import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.Draft
+import io.github.itzaeksia.plutus.model.IncomeDraft
+import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.ItemWithEvents
+import io.github.itzaeksia.plutus.model.ScheduleDraft
+import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.model.Status
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import io.github.itzaeksia.plutus.model.WeekendRule
 import java.time.LocalDate
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Home : Screen
@@ -23,6 +32,9 @@ sealed interface Screen {
     data class Detail(val id: Long) : Screen
     data object Edit : Screen
     data object SettingsPage : Screen
+    data object Look : Screen
+    data object Pay : Screen
+    data object EditPay : Screen
 }
 
 enum class Data { LOADING, READY, UNREADABLE }
@@ -35,6 +47,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var items by mutableStateOf<List<ItemWithEvents>>(emptyList())
         private set
+    var incomes by mutableStateOf<List<IncomeWithChanges>>(emptyList())
+        private set
+    var balance by mutableStateOf<Balance?>(null)
+        private set
     var today: LocalDate by mutableStateOf(LocalDate.now())
         private set
 
@@ -46,6 +62,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var draft by mutableStateOf<Draft?>(null)
     private var untouched: Draft? = null
     val draftChanged: Boolean get() = draft != untouched
+
+    var payDraft by mutableStateOf<IncomeDraft?>(null)
+    private var untouchedPay: IncomeDraft? = null
+    val payDraftChanged: Boolean get() = payDraft != untouchedPay
 
     private var saving = false
     private var watching: Job? = null
@@ -65,8 +85,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 data = Data.UNREADABLE
                 return@launch
             }
-            opened.items().watchAll().collect {
-                items = it
+            combine(opened.items().watchAll(), opened.pay().watchIncomes(), opened.pay().watchBalance(), ::Triple).collect { (all, sources, typed) ->
+                items = all
+                incomes = sources
+                balance = typed
                 data = Data.READY
             }
         }
@@ -101,9 +123,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
-    fun add() = startDraft(Draft(date = today, currency = settings.value.currency))
+    fun add() = startDraft(Draft(schedule = ScheduleDraft(date = today), currency = settings.value.currency))
 
-    fun edit(entry: ItemWithEvents) = startDraft(Draft.from(entry.item, today))
+    fun edit(entry: ItemWithEvents) = startDraft(Draft.from(entry.item, today, settings.value.region))
 
     private fun startDraft(new: Draft) {
         draft = new
@@ -126,6 +148,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 saving = false
             }
         }
+    }
+
+    /** New pay starts with the commonest rule: the working day before. */
+    fun addPay() = startPayDraft(
+        IncomeDraft(schedule = ScheduleDraft(date = today, weekend = WeekendRule.BEFORE), currency = settings.value.currency),
+    )
+
+    fun editPay(source: IncomeWithChanges) = startPayDraft(IncomeDraft.from(source.income, today, settings.value.region))
+
+    private fun startPayDraft(new: IncomeDraft) {
+        payDraft = new
+        untouchedPay = new
+        open(Screen.EditPay)
+    }
+
+    fun savePay() {
+        if (saving) return
+        val form = payDraft ?: return
+        val original = incomes.firstOrNull { it.income.id == form.id }?.income
+        val income = form.toIncome(original) ?: return
+        val dao = database?.pay() ?: return
+        val typed = form.schedule.date.takeIf { form.schedule.type == ScheduleType.TYPED && original?.schedule?.type != ScheduleType.TYPED }
+        saving = true
+        viewModelScope.launch {
+            try {
+                dao.save(income, typed)
+                if (screen == Screen.EditPay) back()
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun deletePay(id: Long) {
+        if (screen == Screen.EditPay) back()
+        changePay { it.delete(id) }
+    }
+
+    fun setMain(id: Long) = changePay { it.setMain(id) }
+
+    fun putChange(change: Change) = changePay { it.put(change) }
+
+    fun deleteChange(change: Change) = changePay { it.deleteChange(change.id) }
+
+    /** Null goes back to counting from payday. */
+    fun saveBalance(balance: Balance?) = changePay { if (balance == null) it.clearBalance() else it.put(balance) }
+
+    private fun changePay(action: suspend (PayDao) -> Unit) {
+        val dao = database?.pay() ?: return
+        viewModelScope.launch { action(dao) }
     }
 
     fun setStatus(id: Long, status: Status) = change { it.setStatus(id, status, today) }

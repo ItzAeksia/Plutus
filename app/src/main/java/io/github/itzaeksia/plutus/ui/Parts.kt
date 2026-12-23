@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Status
@@ -142,10 +145,11 @@ fun InitialsTile(item: Item, size: Dp = 46.dp) {
 }
 
 @Composable
-fun ItemRow(entry: ItemWithEvents, today: LocalDate, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ItemRow(entry: ItemWithEvents, today: LocalDate, region: HolidayRegion, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shades = LocalShades.current
     val item = entry.item
-    val next = entry.nextPayment(today)
+    val payment = remember(entry, today, region) { entry.nextPayment(today, region) }
+    val next = payment?.date
     val soon = next != null && ChronoUnit.DAYS.between(today, next) <= 3
     Row(
         modifier.fillMaxWidth().clip(CardShape).background(shades.surface)
@@ -158,7 +162,7 @@ fun ItemRow(entry: ItemWithEvents, today: LocalDate, modifier: Modifier = Modifi
         Column(Modifier.weight(1f)) {
             Text(item.name, color = shades.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                next?.away(today) ?: if (item.archived) "${item.status.label}, archived" else item.status.label,
+                next?.away(today) ?: if (item.archived) "${item.status.label}, archived" else if (item.status == Status.ACTIVE) "No payments coming" else item.status.label,
                 color = if (soon) shades.warn else shades.muted,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
@@ -167,26 +171,29 @@ fun ItemRow(entry: ItemWithEvents, today: LocalDate, modifier: Modifier = Modifi
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                Currencies.format(item.money, item.currency),
+                Currencies.format(payment?.amount ?: item.money, item.currency),
                 color = if (next != null) shades.text else shades.muted,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
             )
-            Text(item.repeat.label, color = shades.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Text(item.schedule.shortLabel, color = shades.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
     }
 }
 
-/** A pill that can be on or off. */
+/** A pill that can be on or off. With [tick], several in a group can be on at once. */
 @Composable
-fun Pill(text: String, on: Boolean, modifier: Modifier = Modifier, glyph: Glyph? = null, onClick: () -> Unit) {
+fun Pill(text: String, on: Boolean, modifier: Modifier = Modifier, glyph: Glyph? = null, tick: Boolean = false, onClick: () -> Unit) {
     val shades = LocalShades.current
     val back by animateColorAsState(if (on) shades.main else shades.surface, label = "pill")
     val front by animateColorAsState(if (on) shades.onAccent else shades.text, label = "pill text")
     Row(
         modifier.heightIn(min = 48.dp).padding(vertical = 3.dp).clip(CircleShape).background(back)
             .border(1.dp, if (on) shades.main else shades.line, CircleShape)
-            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+            .then(
+                if (tick) Modifier.toggleable(on, role = Role.Checkbox) { onClick() }
+                else Modifier.selectable(selected = on, role = Role.RadioButton, onClick = onClick),
+            )
             .padding(horizontal = 15.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),

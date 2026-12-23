@@ -1,0 +1,162 @@
+package io.github.itzaeksia.plutus.model
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.Relation
+import io.github.itzaeksia.plutus.money.Currencies
+import io.github.itzaeksia.plutus.money.Money
+import io.github.itzaeksia.plutus.money.sum
+import java.time.LocalDate
+
+/** Somewhere pay comes from. The amount is only ever what was typed in; blank means unknown. */
+@Entity(tableName = "incomes")
+data class Income(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val amount: Long?,
+    val currency: String = Currencies.DEFAULT,
+    @Embedded val schedule: Schedule,
+    /** Its paydays start a new pay period. */
+    val isMain: Boolean = false,
+) {
+    val money: Money? get() = amount?.let(::Money)
+}
+
+/** One payment or payday moved, or given another amount. For irregular pay, this is the payday itself. */
+@Entity(
+    tableName = "changes",
+    foreignKeys = [
+        ForeignKey(entity = Item::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Income::class, parentColumns = ["id"], childColumns = ["incomeId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("itemId", "nominal", unique = true), Index("incomeId", "nominal", unique = true)],
+)
+data class Change(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val itemId: Long? = null,
+    val incomeId: Long? = null,
+    /** The date in the schedule that this replaces. */
+    val nominal: LocalDate,
+    val date: LocalDate,
+    /** Null keeps the usual amount. */
+    val amount: Long? = null,
+) {
+    val money: Money? get() = amount?.let(::Money)
+}
+
+/** What's in the bank on a day, typed in to correct "left after bills". There's only ever one. */
+@Entity(tableName = "balance")
+data class Balance(
+    @PrimaryKey val id: Int = 1,
+    val amount: Long,
+    val currency: String,
+    val date: LocalDate,
+)
+
+data class IncomeWithChanges(
+    @Embedded val income: Income,
+    @Relation(parentColumn = "id", entityColumn = "incomeId") val changes: List<Change>,
+) {
+    fun paydays(from: LocalDate, to: LocalDate, region: HolidayRegion): List<Payment> =
+        income.schedule.payments(from, to, income.money, changes, region)
+
+    fun upcoming(from: LocalDate, count: Int, region: HolidayRegion): List<Payment> =
+        income.schedule.upcoming(from, count, income.money, changes, region)
+
+    /** The next day something is really paid. A payday set to zero doesn't count. */
+    fun nextPaid(from: LocalDate, region: HolidayRegion): Payment? =
+        income.schedule.upcoming(from, 1, income.money, changes, region) { it.isPaid }.firstOrNull()
+}
+
+val Payment.isPaid: Boolean get() = amount?.isZero != true
+
+data class Leaving(val currency: String, val amount: Money, val count: Int)
+
+/** Money left in a pay period once its bills are out. */
+data class LeftOver(
+    val amount: Money,
+    val currency: String,
+    /** The next main payday, when the period ends. */
+    val until: LocalDate,
+    /** Pay that's counted but hasn't arrived yet. */
+    val stillToCome: Money,
+    /** Sources paid in this period with no amount entered, so not counted. */
+    val uncounted: List<String>,
+    /** Set when it starts from a typed balance rather than from payday. */
+    val balanceDate: LocalDate?,
+)
+
+data class Outlook(
+    /** The next payday from any source, after today, and who pays then. */
+    val nextPayday: LocalDate?,
+    val paidBy: List<String>,
+    val paidToday: List<String>,
+    /** Payments from today up to the day before [nextPayday], one line for each currency. */
+    val leaving: List<Leaving>,
+    val leftOver: LeftOver?,
+)
+
+/** With one source, that one starts each period. With several, the one chosen does. */
+fun mainSource(incomes: List<IncomeWithChanges>): IncomeWithChanges? =
+    incomes.firstOrNull { it.income.isMain } ?: incomes.minByOrNull { it.income.id }
+
+/** Null until there's somewhere pay comes from. */
+fun outlook(
+    items: List<ItemWithEvents>,
+    incomes: List<IncomeWithChanges>,
+    balance: Balance?,
+    today: LocalDate,
+    region: HolidayRegion,
+): Outlook? {
+    val main = mainSource(incomes) ?: return null
+    val tomorrow = today.plusDays(1)
+    val nexts = incomes.mapNotNull { source -> source.nextPaid(tomorrow, region)?.let { it.date to source.income.name } }
+    val next = nexts.minOfOrNull { it.first }
+    val leaving = if (next == null) emptyList() else items
+        .flatMap { entry -> entry.payments(today, next.minusDays(1), region).map { entry.item.currency to it.amount!! } }
+        .groupBy({ it.first }, { it.second })
+        .map { (currency, amounts) -> Leaving(currency, amounts.sum(), amounts.size) }
+        .sortedWith(compareByDescending<Leaving> { it.currency == main.income.currency }.thenBy { it.currency })
+    return Outlook(
+        nextPayday = next,
+        paidBy = nexts.filter { it.first == next }.map { it.second },
+        paidToday = incomes.filter { source -> source.paydays(today, today, region).any { it.isPaid } }.map { it.income.name },
+        leaving = leaving,
+        leftOver = leftOver(items, incomes, main, balance, today, region),
+    )
+}
+
+private fun leftOver(
+    items: List<ItemWithEvents>,
+    incomes: List<IncomeWithChanges>,
+    main: IncomeWithChanges,
+    balance: Balance?,
+    today: LocalDate,
+    region: HolidayRegion,
+): LeftOver? {
+    val currency = main.income.currency
+    val end = main.nextPaid(today.plusDays(1), region)?.date ?: return null
+    // Yearly pay is the longest gap worth looking back over.
+    val start = main.paydays(today.minusMonths(13), today, region).lastOrNull { it.isPaid }?.date
+    val typed = balance?.takeIf { it.currency == currency && it.date <= today && (start == null || it.date >= start) }
+    val from = typed?.date ?: start ?: return null
+    val lastDay = end.minusDays(1)
+    // Pay on the day of a typed balance is taken to be in it already. Bills that day are taken to be still to leave.
+    val pay = incomes.filter { it.income.currency == currency }.flatMap { source ->
+        source.paydays(if (typed != null) from.plusDays(1) else from, lastDay, region).filter { it.isPaid }.map { source.income.name to it }
+    }
+    val known = pay.mapNotNull { (_, payday) -> payday.amount?.let { payday.date to it } }
+    if (typed == null && known.isEmpty()) return null
+    val bills = items.filter { it.item.currency == currency }.flatMap { it.payments(from, lastDay, region) }.map { it.amount!! }.sum()
+    return LeftOver(
+        amount = (typed?.let { Money(it.amount) } ?: Money.ZERO) + known.map { it.second }.sum() - bills,
+        currency = currency,
+        until = end,
+        stillToCome = known.filter { it.first > today }.map { it.second }.sum(),
+        uncounted = pay.filter { it.second.amount == null }.map { it.first }.distinct(),
+        balanceDate = typed?.date,
+    )
+}

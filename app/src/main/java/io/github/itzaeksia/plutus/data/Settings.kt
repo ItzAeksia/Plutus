@@ -1,6 +1,7 @@
 package io.github.itzaeksia.plutus.data
 
 import android.content.Context
+import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.theme.Palette
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 enum class ReadingFont(val label: String) { PHONE("Phone font"), LITERATA("Literata"), ATKINSON("Atkinson Hyperlegible"), JETBRAINS("JetBrains Mono") }
 
 data class Settings(
-    /** On: [day] and [night] follow the phone. Off: [single] all the time. */
+    /** On: [day], always a light theme, and [night], always a dark one, follow the phone. Off: [single] all the time. */
     val followPhone: Boolean = true,
     val day: Palette = Palette.LIGHT,
     val night: Palette = Palette.NIGHT,
@@ -17,6 +18,8 @@ data class Settings(
     val font: ReadingFont = ReadingFont.PHONE,
     val textScale: Float = 1f,
     val currency: String = Currencies.DEFAULT,
+    /** Whose bank holidays move payments. */
+    val region: HolidayRegion = HolidayRegion.ENGLAND_WALES,
 ) {
     fun palette(phoneIsDark: Boolean): Palette = if (!followPhone) single else if (phoneIsDark) night else day
 }
@@ -38,6 +41,7 @@ class SettingsStore(context: Context) {
             .putString("font", new.font.name)
             .putFloat("textScale", new.textScale)
             .putString("currency", new.currency)
+            .putString("region", new.region.name)
             .apply()
     }
 
@@ -45,12 +49,13 @@ class SettingsStore(context: Context) {
         val base = Settings()
         return Settings(
             followPhone = prefs.getBoolean("followPhone", base.followPhone),
-            day = Palette.named(prefs.getString("day", null), base.day),
-            night = Palette.named(prefs.getString("night", null), base.night),
+            day = Palette.named(prefs.getString("day", null), base.day).takeIf { !it.dark } ?: base.day,
+            night = Palette.named(prefs.getString("night", null), base.night).takeIf { it.dark } ?: base.night,
             single = Palette.named(prefs.getString("single", null), base.single),
             font = ReadingFont.entries.firstOrNull { it.name == prefs.getString("font", null) } ?: base.font,
             textScale = prefs.getFloat("textScale", base.textScale).coerceIn(0.8f, 1.6f),
             currency = prefs.getString("currency", null) ?: base.currency,
+            region = HolidayRegion.entries.firstOrNull { it.name == prefs.getString("region", null) } ?: base.region,
         )
     }
 }
