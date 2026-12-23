@@ -1,0 +1,110 @@
+# Tests and builds the app. It only ever runs when started by hand from the Actions tab,
+# so pushing code never uses build minutes.
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the APK as a GitHub release (needs the signing secrets)
+        type: boolean
+        default: true
+      emulator:
+        description: Also try the app on an emulator, with its real encryption
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check the signing secrets are set
+        if: inputs.publish
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::The $name secret is missing. Add it under Settings > Secrets and variables > Actions."; exit 1; fi
+          done
+          # Phones can add spaces or line breaks when pasting; base64 doesn't use them.
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/plutus.p12"
+          keytool -list -keystore "$RUNNER_TEMP/plutus.p12" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Run the tests and take the screenshots
+        run: |
+          mkdir -p report
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee report/tests.log
+
+      - name: Let the emulator run at full speed
+        if: inputs.emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Try it on an emulator
+        if: inputs.emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: bash -c 'set -o pipefail; adb logcat -c; ./gradlew --no-daemon connectedDebugAndroidTest 2>&1 | tee report/emulator.log; result=$?; adb logcat -d -b crash > report/crashes.log; exit $result'
+
+      # A branch of its own, replaced each time, so results and screenshots can be read with plain git.
+      - name: Save the results to the build-report branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p report
+          cp app/build/screens/*.png report/ 2>/dev/null || true
+          mkdir -p report/results
+          find app/build -name 'TEST-*.xml' -exec cp {} report/results/ \; 2>/dev/null || true
+          cd report
+          git init -q -b build-report
+          git add .
+          git -c user.name=ItzAeksia -c user.email=ItzAeksia@users.noreply.github.com commit -qm "Results for ${GITHUB_SHA}" || exit 0
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-report
+
+      - name: Build the app
+        if: inputs.publish
+        env:
+          PLUTUS_KEYSTORE: ${{ runner.temp }}/plutus.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mv app/build/outputs/apk/release/app-release.apk "Plutus-$version.apk"
+
+      - name: Publish the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Plutus $VERSION" --generate-notes
+          gh release upload "v$VERSION" "Plutus-$VERSION.apk" --clobber

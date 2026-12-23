@@ -1,0 +1,193 @@
+package io.github.itzaeksia.plutus.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.itzaeksia.plutus.Data
+import io.github.itzaeksia.plutus.MainViewModel
+import io.github.itzaeksia.plutus.Screen
+import io.github.itzaeksia.plutus.data.Settings
+import io.github.itzaeksia.plutus.model.Draft
+import io.github.itzaeksia.plutus.theme.LocalShades
+
+@Composable
+fun PlutusRoot(model: MainViewModel, settings: Settings) {
+    val shades = LocalShades.current
+    val context = LocalContext.current
+    Box(Modifier.fillMaxSize().background(shades.bg).displayCutoutPadding()) {
+        when (model.data) {
+            Data.LOADING -> Unit
+            Data.UNREADABLE -> UnreadableScreen(onRetry = model::openData, onStartAgain = model::startAgain)
+            Data.READY -> {
+                BackHandler(enabled = model.canGoBack, onBack = model::back)
+                AnimatedContent(
+                    targetState = model.screen,
+                    transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
+                    label = "screen",
+                ) { screen -> Page(screen, model, settings) { openLink(context, it) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLink: (String) -> Unit) {
+    when (screen) {
+        Screen.Home, Screen.Everything -> Tabs(screen, model::showTab, model::add) { space ->
+            if (screen == Screen.Home) {
+                HomeScreen(
+                    model.items, model.today, settings.currency, space,
+                    onOpen = { model.open(Screen.Detail(it)) },
+                    onAdd = model::add,
+                    onSettings = { model.open(Screen.SettingsPage) },
+                    onSeeAll = { model.showTab(Screen.Everything) },
+                )
+            } else {
+                ListScreen(model.items, model.today, space, onOpen = { model.open(Screen.Detail(it)) }, onAdd = model::add)
+            }
+        }
+        is Screen.Detail -> {
+            // Kept while the page slides away after being deleted.
+            val found = model.items.firstOrNull { it.item.id == screen.id }
+            var last by remember { mutableStateOf(found) }
+            if (found != null && found != last) last = found
+            last?.let { entry ->
+                DetailScreen(
+                    entry, model.today,
+                    onBack = model::back,
+                    onEdit = { model.edit(entry) },
+                    onStatus = { model.setStatus(screen.id, it) },
+                    onArchive = { model.setArchived(screen.id, it) },
+                    onDelete = { model.delete(screen.id) },
+                    onLink = onLink,
+                )
+            }
+        }
+        Screen.Edit -> model.draft?.let { draft ->
+            EditScreen(
+                draft, model.draftChanged, model.today,
+                usedPaymentMethods = remember(model.items) { model.items.map { it.item.paymentMethod }.filter { it.isNotBlank() }.distinct().take(8) },
+                onChange = { model.draft = it },
+                onSave = model::save,
+                onClose = model::back,
+            )
+        }
+        Screen.SettingsPage -> SettingsScreen(settings, model::changeSettings, model::back, onLink)
+    }
+}
+
+/** The two main pages, with a floating bar that holds the add button. */
+@Composable
+fun Tabs(tab: Screen, onTab: (Screen) -> Unit, onAdd: () -> Unit, content: @Composable (PaddingValues) -> Unit) {
+    val shades = LocalShades.current
+    val gestures = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize()) {
+        content(PaddingValues(bottom = gestures + 108.dp))
+        Row(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
+                .shadow(14.dp, CircleShape).clip(CircleShape).background(shades.raised).border(1.dp, shades.line, CircleShape).padding(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Tab(Glyph.HOME, "Home", tab == Screen.Home) { onTab(Screen.Home) }
+            Box(
+                Modifier.size(58.dp).clip(CircleShape).background(shades.shadedGradient).clickable(role = Role.Button, onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) { GlyphIcon(Glyph.PLUS, Color.White, size = 28.dp, says = "Add") }
+            Tab(Glyph.LIST, "Everything", tab == Screen.Everything) { onTab(Screen.Everything) }
+        }
+    }
+}
+
+@Composable
+private fun Tab(glyph: Glyph, label: String, on: Boolean, onClick: () -> Unit) {
+    val shades = LocalShades.current
+    val colour by animateColorAsState(if (on) shades.main else shades.muted, label = "tab")
+    Column(
+        Modifier.width(96.dp).clip(CircleShape).selectable(on, role = Role.Tab, onClick = onClick).padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        GlyphIcon(glyph, colour)
+        Text(label, color = colour, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+@Composable
+fun UnreadableScreen(onRetry: () -> Unit, onStartAgain: () -> Unit) {
+    val shades = LocalShades.current
+    var asking by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    ) {
+        Text("Plutus can't unlock its data", color = shades.text, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Text(
+            "Your entries are still on this phone, but the key that unlocks them couldn't be read. Restarting your phone sometimes fixes this.",
+            color = shades.muted, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+        )
+        BigButton("Try again", onClick = onRetry)
+        QuietButton("Delete everything and start again", colour = shades.bad) { asking = true }
+    }
+    if (asking) Ask("Delete everything?", "Every subscription and bill in Plutus will be gone for good.", "Delete everything", "Keep it", { asking = false }) {
+        asking = false
+        onStartAgain()
+    }
+}
+
+/** Opens the browser. Plutus itself never goes online. */
+private fun openLink(context: Context, link: String) {
+    val safe = Draft.webLink(link) ?: return
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addCategory(Intent.CATEGORY_BROWSABLE))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "No browser found to open this", Toast.LENGTH_LONG).show()
+    }
+}
