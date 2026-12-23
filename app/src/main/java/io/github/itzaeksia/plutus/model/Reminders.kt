@@ -194,8 +194,9 @@ fun deadlines(items: List<ItemWithEvents>, cards: List<PayCard>, today: LocalDat
         val notice = item.noticeBy
         val upgrade = item.upgradeFrom
         val canUpgrade = if (upgrade != null && today >= upgrade && today <= end) "You can upgrade now. " else ""
-        // Whichever date still needs something doing.
-        if (upgrade != null && upgrade > today && (notice == null || upgrade <= notice)) found += Deadline(upgrade, item.name, "You can upgrade from ${upgrade.short(today)}", item.id, null)
+        // Whichever date still needs something doing. Often it's the same day for both.
+        if (upgrade != null && upgrade > today && upgrade == notice && item.noticeDays > 0) found += Deadline(notice, item.name, "Upgrade from ${upgrade.short(today)}, or tell them by then if you're leaving", item.id, null)
+        else if (upgrade != null && upgrade > today && (notice == null || upgrade <= notice)) found += Deadline(upgrade, item.name, "You can upgrade from ${upgrade.short(today)}", item.id, null)
         else if (item.noticeDays > 0 && notice != null && notice >= today) found += Deadline(notice, item.name, "${canUpgrade}Tell them by ${notice.short(today)} to leave", item.id, null)
         else found += Deadline(end, item.name, "${canUpgrade}Contract ends ${end.short(today)}", item.id, null)
     }

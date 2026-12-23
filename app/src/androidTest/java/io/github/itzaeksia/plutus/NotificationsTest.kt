@@ -41,6 +41,9 @@ class NotificationsTest {
     fun setUp() = runBlocking {
         device.uiAutomation.grantRuntimePermission(app.packageName, "android.permission.POST_NOTIFICATIONS")
         database = app.holder.open()!!
+        // Lets a button pressed at the end of the last test finish, so it can't move the clock set below.
+        Thread.sleep(1_500)
+        app.reminders.check()
         // Reminders go out at the first minute of the day, and the last check was two days ago, so today's are due.
         app.settings.change { it.copy(remindAt = 0) }
         app.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().putLong("lastCheck", System.currentTimeMillis() - 2 * 86_400_000L).commit()

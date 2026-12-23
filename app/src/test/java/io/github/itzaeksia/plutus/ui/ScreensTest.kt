@@ -310,7 +310,7 @@ class ScreensTest {
         compose.onNodeWithText("Turn on reminders").assertExists()
         compose.onNodeWithText("Free trial: cancel by Mon 18 Jan").performScrollTo().performClick()
         assertEquals(31, opened)
-        compose.onNodeWithText("You can upgrade from Fri 29 Jan").assertExists()
+        compose.onNodeWithText("Upgrade from Fri 29 Jan, or tell them by then if you're leaving").assertExists()
     }
 
     @Test

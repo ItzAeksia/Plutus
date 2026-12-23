@@ -154,6 +154,10 @@ class RemindersTest {
         assertEquals("You can upgrade now. Tell them by Mon 31 May to leave", at("2027-05-20"))
         assertEquals("You can upgrade now. Contract ends Wed 30 Jun", at("2027-06-10"))
         assertNull(at("2027-07-01"))
+        // The common case: 30 days for both.
+        val same = contract.copy(item = contract.item.copy(upgradeDays = 30))
+        assertEquals("Upgrade from Mon 31 May, or tell them by then if you're leaving", deadlines(listOf(same), emptyList(), day("2027-05-20"), england).single().text)
+        assertEquals("You can upgrade now. Tell them by Mon 31 May to leave", deadlines(listOf(same), emptyList(), day("2027-05-31"), england).single().text)
         val card = PayCard(1, "Visa", day("2027-01-31"))
         assertNotNull(deadlines(listOf(entry { it.copy(paymentMethod = "Visa") }), listOf(card), day("2027-01-10"), england).singleOrNull()?.cardId)
     }
