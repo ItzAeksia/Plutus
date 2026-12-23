@@ -2,9 +2,9 @@
 
 A subscription and bill tracker for Android. It shows what's leaving before you're next paid and what's going out each month, and never asks for a bank login. No ads, no accounts, no internet access.
 
-| This month | Two currencies |
-| --- | --- |
-| ![Home screen](docs/home.png) | ![A light theme with two currencies](docs/home-light.png) |
+| Before payday | Your pay | Themes |
+| --- | --- | --- |
+| ![Home screen](docs/home.png) | ![Pay page](docs/pay.png) | ![Look page](docs/look.png) |
 
 Plutus is named after the Greek god of wealth. The icon is the letter pi, the first in his name, built from two stacks of coins.
 

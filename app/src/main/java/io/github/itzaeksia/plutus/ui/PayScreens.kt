@@ -163,7 +163,7 @@ fun PaymentRows(payments: List<Payment>, currency: String, today: LocalDate, non
                     if (payment.changed || showAmounts) {
                         val amount = payment.amount?.let { if (payment.isPaid) Currencies.format(it, currency) else "Nothing this time" }
                         Text(
-                            listOfNotNull("Changed".takeIf { payment.changed }, amount).joinToString(", "),
+                            if (payment.changed) listOfNotNull("Changed", amount?.replaceFirstChar { it.lowercase() }).joinToString(", ") else amount.orEmpty(),
                             color = if (payment.changed) shades.warn else shades.muted, style = MaterialTheme.typography.bodySmall,
                         )
                     }
