@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.itzaeksia.plutus.model.Adding
 import io.github.itzaeksia.plutus.model.Balance
 import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.Draft
@@ -64,7 +65,7 @@ fun PayScreen(
     var changing by remember { mutableStateOf<Pair<IncomeWithChanges, Payment?>?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("Pay", onBack)
+        TopBar("Income", onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -73,10 +74,11 @@ fun PayScreen(
                 EmptyScreen(
                     "When are you paid?",
                     "Add where your pay comes from, and Plutus shows what's leaving before each payday. You can leave the amount blank.",
-                    "Add your pay",
+                    "Add your income",
                     onAdd,
                 )
             } else {
+                QuietButton("Add another income", Modifier.fillMaxWidth(), Glyph.PLUS, onClick = onAdd)
                 for (source in incomes) {
                     SourceCard(
                         source, today, region,
@@ -87,10 +89,9 @@ fun PayScreen(
                     )
                 }
                 if (incomes.size > 1) Text(
-                    "Your main pay starts each period. Money from anywhere else is added to the period it lands in.",
+                    "Your main income starts each period. Money from anywhere else is added to the period it lands in.",
                     Modifier.padding(horizontal = 6.dp), color = shades.muted, style = MaterialTheme.typography.bodySmall,
                 )
-                QuietButton("Add another", Modifier.fillMaxWidth(), Glyph.PLUS, onClick = onAdd)
             }
         }
     }
@@ -141,7 +142,7 @@ private fun SourceCard(
             },
             Modifier.padding(top = 4.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium,
         )
-        if (chosen != null) Pill(if (chosen) "Main pay" else "Make this my main pay", chosen, Modifier.padding(top = 8.dp), if (chosen) Glyph.CHECK else null, onClick = onMain)
+        if (chosen != null) Pill(if (chosen) "Main income" else "Make this my main income", chosen, Modifier.padding(top = 8.dp), if (chosen) Glyph.CHECK else null, onClick = onMain)
         PaymentRows(next, income.currency, today, "No paydays coming", showAmounts = false, onPick = onPayday)
         if (income.schedule.type == ScheduleType.TYPED) QuietButton("Add a payday", Modifier.padding(top = 8.dp).fillMaxWidth(), Glyph.PLUS) { onPayday(null) }
     }
@@ -277,6 +278,7 @@ fun EditPayScreen(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
+    onTab: (Adding) -> Unit,
 ) {
     val shades = LocalShades.current
     var tried by rememberSaveable { mutableStateOf(false) }
@@ -287,11 +289,12 @@ fun EditPayScreen(
     BackHandler(onBack = close)
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        TopBar(if (draft.id == 0L) "Add your pay" else "Edit pay", close)
+        TopBar(if (draft.id == 0L) "Add an income" else "Edit income", close)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            if (draft.id == 0L) AddTabs(Adding.INCOME, onTab)
             Field("Where it's from", draft.name, { onChange(draft.copy(name = it)) }, error = draft.nameError.takeIf { tried }, capitals = KeyboardCapitalization.Words)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 Field(

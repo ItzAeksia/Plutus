@@ -11,11 +11,13 @@ import io.github.itzaeksia.plutus.data.ItemDao
 import io.github.itzaeksia.plutus.data.PayDao
 import io.github.itzaeksia.plutus.data.PlutusDatabase
 import io.github.itzaeksia.plutus.data.Settings
+import io.github.itzaeksia.plutus.model.Adding
 import io.github.itzaeksia.plutus.model.Balance
 import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.Draft
 import io.github.itzaeksia.plutus.model.IncomeDraft
 import io.github.itzaeksia.plutus.model.IncomeWithChanges
+import io.github.itzaeksia.plutus.model.Kind
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.ScheduleDraft
 import io.github.itzaeksia.plutus.model.ScheduleType
@@ -123,7 +125,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
-    fun add() = startDraft(Draft(schedule = ScheduleDraft(date = today), currency = settings.value.currency))
+    private fun blank() = Draft(schedule = ScheduleDraft(date = today), currency = settings.value.currency)
+
+    /** New income starts with the commonest rule: the working day before. */
+    private fun blankPay() = IncomeDraft(schedule = ScheduleDraft(date = today, weekend = WeekendRule.BEFORE), currency = settings.value.currency)
+
+    fun add() {
+        payDraft = null
+        startDraft(blank())
+    }
+
+    /**
+     * Swaps between the tabs on the add form. The name, amount and currency come along, and anything else
+     * already filled in on the other tab is still there when it's opened again.
+     */
+    fun switchAdding(to: Adding) {
+        if (to == Adding.INCOME) {
+            if (screen == Screen.EditPay) return
+            val from = draft ?: return
+            payDraft = (payDraft ?: blankPay()).copy(name = from.name, amount = from.amount, currency = from.currency)
+            untouchedPay = blankPay()
+            stack[stack.lastIndex] = Screen.EditPay
+            return
+        }
+        val kind = if (to == Adding.BILL) Kind.BILL else Kind.SUBSCRIPTION
+        if (screen == Screen.Edit) {
+            draft = draft?.copy(kind = kind)
+            return
+        }
+        val from = payDraft ?: return
+        draft = (draft ?: blank()).copy(kind = kind, name = from.name, amount = from.amount, currency = from.currency)
+        untouched = blank()
+        stack[stack.lastIndex] = Screen.Edit
+    }
 
     fun edit(entry: ItemWithEvents) = startDraft(Draft.from(entry.item, today, settings.value.region))
 
@@ -150,10 +184,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** New pay starts with the commonest rule: the working day before. */
-    fun addPay() = startPayDraft(
-        IncomeDraft(schedule = ScheduleDraft(date = today, weekend = WeekendRule.BEFORE), currency = settings.value.currency),
-    )
+    fun addPay() {
+        draft = null
+        startPayDraft(blankPay())
+    }
 
     fun editPay(source: IncomeWithChanges) = startPayDraft(IncomeDraft.from(source.income, today, settings.value.region))
 

@@ -27,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.itzaeksia.plutus.Screen
 import io.github.itzaeksia.plutus.data.ReadingFont
 import io.github.itzaeksia.plutus.data.Settings
+import io.github.itzaeksia.plutus.model.Adding
 import io.github.itzaeksia.plutus.model.Category
 import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.Draft
@@ -163,9 +164,12 @@ class ScreensTest {
 
     @Test
     fun `filling in the form gives a valid item`() {
+        var tab: Adding? = null
         var draft by mutableStateOf(Draft(schedule = ScheduleDraft(date = today)))
         var saved: Item? = null
-        show(Palette.NIGHT) { EditScreen(draft, true, today, england, listOf("Monzo card"), { draft = it }, { saved = draft.toItem(null) }, {}) }
+        show(Palette.NIGHT) { EditScreen(draft, true, today, england, listOf("Monzo card"), { draft = it }, { saved = draft.toItem(null) }, {}, { tab = it }) }
+        compose.onNodeWithText("Income").performClick()
+        assertEquals(Adding.INCOME, tab)
         compose.onNodeWithText("Save").performClick()
         assertTrue(compose.onAllNodesWithText("Enter the amount").fetchSemanticsNodes().isNotEmpty())
         assertEquals(null, saved)
@@ -193,7 +197,11 @@ class ScreensTest {
         show(Palette.NIGHT) { Home(sample, pay) }
         shoot("payday")
         // Netflix, council tax, internet and energy go before the 25th.
-        compose.onNodeWithContentDescription("Leaving before payday, £289.39. Next payday School, In 11 days, Mon 25 Jan.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Leaving before payday, £289.39.").assertIsDisplayed()
+        // Both sources are listed, and there's an obvious way in.
+        compose.onNodeWithText("Fri 5 Feb").assertIsDisplayed()
+        compose.onNodeWithText("Mon 25 Jan").assertIsDisplayed()
+        compose.onNodeWithText("Manage income").assertIsDisplayed()
         // 1,420.50 + 380, less those, Spotify and February's rent.
         compose.onNodeWithText("£674.12").assertIsDisplayed()
     }
@@ -203,7 +211,7 @@ class ScreensTest {
         var main = 0L
         show(Palette.ODIN) { PayScreen(pay, today, england, {}, {}, {}, { main = it }, {}, {}) }
         shoot("pay")
-        compose.onNodeWithText("Make this my main pay").performScrollTo().performClick()
+        compose.onNodeWithText("Make this my main income").performScrollTo().performClick()
         assertEquals(2, main)
         compose.onNodeWithText("Changed, nothing this time").assertExists()
     }
@@ -212,7 +220,8 @@ class ScreensTest {
     fun `every kind of pay schedule can be set up`() {
         var draft by mutableStateOf(IncomeDraft(schedule = ScheduleDraft(date = today, weekend = WeekendRule.BEFORE)))
         var saved: Income? = null
-        show(Palette.NIGHT) { EditPayScreen(draft, true, today, england, false, { draft = it }, { saved = draft.toIncome(null) }, {}, {}) }
+        show(Palette.NIGHT) { EditPayScreen(draft, true, today, england, false, { draft = it }, { saved = draft.toIncome(null) }, {}, {}, {}) }
+        shoot("add-income")
         compose.onNode(hasText("Where it's from") and hasSetTextAction()).performTextInput("School")
         compose.onNodeWithText("More ways").performScrollTo().performClick()
         val ways = mapOf(
@@ -229,7 +238,7 @@ class ScreensTest {
         compose.onNodeWithText("Tuesday").performScrollTo().performClick()
         compose.onNodeWithText("Skip some months").performScrollTo().performClick()
         compose.onNodeWithText("Feb").performScrollTo().performClick()
-        shoot("add-pay")
+        shoot("add-income-dates")
         compose.onNodeWithText("Tue 9 Mar,  Tue 13 Apr,  Tue 11 May").assertExists()
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf(2, 2, 2), saved!!.schedule.let { listOf(it.nth, it.weekday, it.skipMonths) })

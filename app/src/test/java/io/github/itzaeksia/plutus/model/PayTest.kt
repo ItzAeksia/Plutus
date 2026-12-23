@@ -35,6 +35,7 @@ class PayTest {
         val now = assertNotNull(at("2026-12-23"))
         assertEquals(day("2026-12-24"), now.nextPayday)
         assertEquals(listOf("School"), now.paidBy)
+        assertEquals(listOf("School" to day("2026-12-24"), "Shop" to day("2027-01-15")), now.sources)
         assertEquals(listOf(Leaving("GBP", Money(1_299), 1)), now.leaving)
         val after = assertNotNull(at("2026-12-24"))
         assertEquals(listOf("School"), after.paidToday)

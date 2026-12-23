@@ -94,6 +94,8 @@ data class Outlook(
     val nextPayday: LocalDate?,
     val paidBy: List<String>,
     val paidToday: List<String>,
+    /** Every source with its own next payday, soonest first. Null when no more are known. */
+    val sources: List<Pair<String, LocalDate?>>,
     /** Payments from today up to the day before [nextPayday], one line for each currency. */
     val leaving: List<Leaving>,
     val leftOver: LeftOver?,
@@ -113,7 +115,8 @@ fun outlook(
 ): Outlook? {
     val main = mainSource(incomes) ?: return null
     val tomorrow = today.plusDays(1)
-    val nexts = incomes.mapNotNull { source -> source.nextPaid(tomorrow, region)?.let { it.date to source.income.name } }
+    val sources = incomes.map { it.income.name to it.nextPaid(tomorrow, region)?.date }.sortedBy { it.second ?: LocalDate.MAX }
+    val nexts = sources.mapNotNull { (name, date) -> date?.let { it to name } }
     val next = nexts.minOfOrNull { it.first }
     val leaving = if (next == null) emptyList() else items
         .flatMap { entry -> entry.payments(today, next.minusDays(1), region).map { entry.item.currency to it.amount!! } }
@@ -124,6 +127,7 @@ fun outlook(
         nextPayday = next,
         paidBy = nexts.filter { it.first == next }.map { it.second },
         paidToday = incomes.filter { source -> source.paydays(today, today, region).any { it.isPaid } }.map { it.income.name },
+        sources = sources,
         leaving = leaving,
         leftOver = leftOver(items, incomes, main, balance, today, region),
     )

@@ -86,6 +86,9 @@ data class ScheduleDraft(
     }
 }
 
+/** The tabs across the top when adding something. */
+enum class Adding(val label: String) { SUBSCRIPTION("Subscription"), BILL("Bill"), INCOME("Income") }
+
 /** What's typed into the add and edit form, before it has been checked. */
 data class Draft(
     val id: Long = 0,

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.itzaeksia.plutus.model.Adding
 import io.github.itzaeksia.plutus.model.Category
 import io.github.itzaeksia.plutus.model.Draft
 import io.github.itzaeksia.plutus.model.HolidayRegion
@@ -63,6 +64,7 @@ fun EditScreen(
     onChange: (Draft) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
+    onTab: (Adding) -> Unit,
 ) {
     val shades = LocalShades.current
     var tried by rememberSaveable { mutableStateOf(false) }
@@ -77,7 +79,8 @@ fun EditScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Switcher(Kind.entries.map { it to it.label }, draft.kind, Modifier.fillMaxWidth()) { onChange(draft.copy(kind = it)) }
+            if (draft.id == 0L) AddTabs(if (draft.kind == Kind.BILL) Adding.BILL else Adding.SUBSCRIPTION, onTab)
+            else Switcher(Kind.entries.map { it to it.label }, draft.kind, Modifier.fillMaxWidth()) { onChange(draft.copy(kind = it)) }
 
             Column {
                 Field("Name", draft.name, { onChange(draft.copy(name = it)) }, error = draft.nameError.takeIf { tried }, capitals = KeyboardCapitalization.Words)
@@ -153,6 +156,12 @@ fun EditScreen(
         onClose()
     }
     if (pickingCurrency) PickCurrency(draft.currency, { pickingCurrency = false }) { onChange(draft.copy(currency = it)) }
+}
+
+/** Subscription, bill or income: everything that can be added starts from the same button. */
+@Composable
+fun AddTabs(chosen: Adding, onTab: (Adding) -> Unit) {
+    Switcher(Adding.entries.map { it to it.label }, chosen, Modifier.fillMaxWidth(), onChoose = onTab)
 }
 
 @Composable

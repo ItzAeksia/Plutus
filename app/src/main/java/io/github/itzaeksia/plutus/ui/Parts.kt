@@ -214,7 +214,7 @@ fun <T> Switcher(options: List<Pair<T, String>>, chosen: T, modifier: Modifier =
             Box(
                 Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape).background(back)
                     .selectable(selected = on, role = Role.RadioButton) { onChoose(option) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, color = if (on) shades.onAccent else shades.text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)

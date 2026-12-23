@@ -34,6 +34,20 @@ class OnPhoneTest {
         compose.onNodeWithText("Save").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Secret Club"), 10_000)
 
+        // Income is added from the same button, and what's typed follows it between tabs.
+        compose.onNodeWithContentDescription("Add").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Name") and hasSetTextAction(), 10_000)
+        compose.onNode(hasText("Name") and hasSetTextAction()).performTextInput("Corner Shop")
+        compose.onNodeWithText("Income").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Add an income"), 10_000)
+        compose.onNodeWithText("Bill").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Add a bill"), 10_000)
+        compose.onNodeWithText("Income").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Add an income"), 10_000)
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Manage income"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("Corner Shop"), 10_000)
+
         val app = compose.activity.application as PlutusApp
         val files = app.getDatabasePath("plutus.db").parentFile!!.listFiles()!!.filter { it.name.startsWith("plutus.db") }
         assertFalse(files.isEmpty())

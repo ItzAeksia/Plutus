@@ -121,6 +121,7 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLin
                 onChange = { model.draft = it },
                 onSave = model::save,
                 onClose = model::back,
+                onTab = model::switchAdding,
             )
         }
         Screen.SettingsPage -> SettingsScreen(
@@ -146,6 +147,7 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLin
                 onSave = model::savePay,
                 onDelete = { model.deletePay(draft.id) },
                 onClose = model::back,
+                onTab = model::switchAdding,
             )
         }
     }

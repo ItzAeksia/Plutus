@@ -128,7 +128,7 @@ fun ScheduleEditor(
                 Text(which, color = shades.muted, style = MaterialTheme.typography.bodySmall)
             }
             if (typed) Text(
-                if (askTypedDate) "You can add more paydays afterwards." else "Add and change paydays on the Pay page.",
+                if (askTypedDate) "You can add more paydays afterwards." else "Add and change paydays on the Income page.",
                 color = shades.muted, style = MaterialTheme.typography.bodySmall,
             ) else SwitchRow(
                 if (counted) (if (forPay) "This is the first payday" else "This is the first payment") else "It hasn't started yet",

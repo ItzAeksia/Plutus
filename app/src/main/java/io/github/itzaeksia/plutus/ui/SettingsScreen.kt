@@ -78,7 +78,7 @@ fun SettingsScreen(
         ) {
             val themes = if (settings.followPhone) "${settings.night.label} and ${settings.day.label}" else settings.single.label
             SettingRow("Look", "$themes, ${settings.font.label.replaceFirstChar { it.lowercase() }.takeIf { settings.font == ReadingFont.PHONE } ?: settings.font.label}", onClick = onLook)
-            SettingRow("Pay", if (incomes.isEmpty()) "Add when you're paid" else incomes.joinToString(", ") { it.income.name }, onClick = onPay)
+            SettingRow("Income", if (incomes.isEmpty()) "Add when you're paid" else incomes.joinToString(", ") { it.income.name }, onClick = onPay)
             SettingRow("Main currency", "Shown first, and used for anything new", settings.currency) { pickingCurrency = true }
 
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -185,7 +187,7 @@ private fun PaydayCard(outlook: Outlook, currency: String, today: LocalDate, onP
     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(CardShape).background(shades.shadedGradient)) {
         val next = outlook.nextPayday
         if (next == null) {
-            Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open pay", onClick = onPay).padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open income", onClick = onPay).padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("When are you next paid?", color = Color.White, style = MaterialTheme.typography.headlineSmall)
                 Text("Add your next payday to see what's leaving before it.", color = soft, style = MaterialTheme.typography.bodyLarge)
             }
@@ -193,11 +195,9 @@ private fun PaydayCard(outlook: Outlook, currency: String, today: LocalDate, onP
         }
         val amount = Currencies.format(outlook.leaving.firstOrNull { it.currency == currency }?.amount ?: Money.ZERO, currency)
         val others = outlook.leaving.filter { it.currency != currency }.joinToString(" and ") { Currencies.format(it.amount, it.currency) }
-        val payday = "${next.away(today)}, ${next.short(today)}".takeIf { next.away(today) != next.short(today) } ?: next.short(today)
         Column(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Open pay", onClick = onPay)
-                .says("Leaving before payday, $amount${if (others.isEmpty()) "" else " and $others"}. Next payday ${outlook.paidBy.joinToString(" and ")}, $payday.")
-                .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 16.dp),
+            Modifier.fillMaxWidth().says("Leaving before payday, $amount${if (others.isEmpty()) "" else " and $others"}.")
+                .padding(start = 22.dp, end = 22.dp, top = 22.dp),
         ) {
             Text("Leaving before payday", color = soft, style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -205,9 +205,22 @@ private fun PaydayCard(outlook: Outlook, currency: String, today: LocalDate, onP
                 style = if (amount.length > 10) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
             )
             if (others.isNotEmpty()) Text("and $others", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
+        }
+        Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (outlook.paidToday.isNotEmpty()) Text("Payday today: ${outlook.paidToday.joinToString(" and ")}", color = Color.White, style = MaterialTheme.typography.labelLarge)
-            Text("${outlook.paidBy.joinToString(" and ")}: $payday", color = soft, style = MaterialTheme.typography.bodyLarge)
+            for ((name, date) in outlook.sources) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(name, Modifier.weight(1f), color = soft, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(date?.short(today) ?: "No date yet", color = if (date == next) Color.White else soft, style = if (date == next) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyLarge)
+            }
+            Row(
+                Modifier.padding(top = 8.dp).heightIn(min = 48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.16f))
+                    .clickable(role = Role.Button, onClick = onPay).padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GlyphIcon(Glyph.CALENDAR, Color.White, size = 18.dp)
+                Text("Manage income", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            }
         }
         outlook.leftOver?.let { LeftRow(it, today, onBalance) }
     }

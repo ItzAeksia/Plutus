@@ -2,9 +2,9 @@
 
 A subscription and bill tracker for Android. It shows what's leaving before you're next paid and what's going out each month, and never asks for a bank login. No ads, no accounts, no internet access.
 
-| Before payday | Your pay | Themes |
+| Before payday | Your income | Themes |
 | --- | --- | --- |
-| ![Home screen](docs/home.png) | ![Pay page](docs/pay.png) | ![Look page](docs/look.png) |
+| ![Home screen](docs/home.png) | ![Income page](docs/pay.png) | ![Look page](docs/look.png) |
 
 Plutus is named after the Greek god of wealth. The icon is the letter pi, the first in his name, built from two stacks of coins.
 
@@ -24,7 +24,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 **Paydays**
 
 - Shows what's leaving before your next payday, and what's left after bills
-- Add as many sources of pay as you like, each with its own dates. Pick which one starts a new period
+- Add as many incomes as you like, from the same button as bills and subscriptions, each with its own dates. Pick which one starts a new period
 - Amounts are only ever what you type in, and you can leave them blank
 - Type your bank balance to correct what's left. It lasts until your next main payday
 - Irregular pay works too: you enter each payday
