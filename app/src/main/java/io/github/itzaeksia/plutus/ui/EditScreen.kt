@@ -48,6 +48,7 @@ import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.model.Kind
 import io.github.itzaeksia.plutus.model.Services
 import io.github.itzaeksia.plutus.money.Currencies
+import io.github.itzaeksia.plutus.money.Money
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.Instant
 import java.time.LocalDate
@@ -62,12 +63,20 @@ fun EditScreen(
     region: HolidayRegion,
     usedPaymentMethods: List<String>,
     onChange: (Draft) -> Unit,
-    onSave: () -> Unit,
+    /** True when a new price only counts from today. */
+    onSave: (Boolean) -> Unit,
     onClose: () -> Unit,
     onTab: (Adding) -> Unit,
+    /** The price in use now, when editing. Null for something new. */
+    priceNow: Money? = null,
+    usualReminders: String = "1",
+    exactAllowed: Boolean = true,
+    onAllowExact: () -> Unit = {},
 ) {
     val shades = LocalShades.current
     var tried by rememberSaveable { mutableStateOf(false) }
+    val startCurrency = rememberSaveable { draft.currency }
+    var askingWhen by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var pickingCurrency by rememberSaveable { mutableStateOf(false) }
     val close = { if (changed) leaving = true else onClose() }
@@ -121,6 +130,8 @@ fun EditScreen(
                 }
             }
 
+            Extras(draft, today, usualReminders, exactAllowed, onAllowExact, onChange)
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Label("Category")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +142,7 @@ fun EditScreen(
             }
 
             Column {
-                Field("Paid with (optional)", draft.paymentMethod, { onChange(draft.copy(paymentMethod = it)) }, hint = "Such as Monzo card. Don't type the full number.", capitals = KeyboardCapitalization.Sentences)
+                Field("Paid with (optional)", draft.paymentMethod, { onChange(draft.copy(paymentMethod = it)) }, error = draft.paidWithError, hint = "Such as Monzo card. Don't type the full number.", capitals = KeyboardCapitalization.Sentences)
                 val others = usedPaymentMethods.filter { it != draft.paymentMethod.trim() }
                 if (others.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (method in others) Pill(method, false, glyph = Glyph.CARD) { onChange(draft.copy(paymentMethod = method)) }
@@ -146,11 +157,21 @@ fun EditScreen(
             if (tried && error != null) Text(error, color = shades.bad, style = MaterialTheme.typography.labelLarge)
             BigButton("Save", Modifier.fillMaxWidth(), Glyph.CHECK) {
                 tried = true
-                if (error == null) onSave()
+                if (error == null) {
+                    if (priceNow != null && draft.money != priceNow && draft.currency == startCurrency) askingWhen = true else onSave(false)
+                }
             }
         }
     }
 
+    if (askingWhen) Ask(
+        "When did the price change?",
+        "From today keeps earlier payments at the old price. To pick another date, use Price change on the last page instead.",
+        "From today", "It was always this", { askingWhen = false; onSave(false) }, danger = false, onDismiss = { askingWhen = false },
+    ) {
+        askingWhen = false
+        onSave(true)
+    }
     if (leaving) Ask("Leave without saving?", "What you've typed will be lost.", "Leave", "Keep editing", { leaving = false }) {
         leaving = false
         onClose()

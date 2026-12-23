@@ -26,10 +26,19 @@ import kotlin.test.assertEquals
 @Config(application = Application::class)
 class UpgradeTest {
     @Test
-    fun `data from 0_1_0 comes through unchanged`() = runTest {
+    fun `data from 0_1_0 comes through unchanged`() = upgrade(1)
+
+    @Test
+    fun `data from 0_2_0 comes through unchanged`() = upgrade(2) { old ->
+        old.execSQL("INSERT INTO incomes (id, name, amount, currency, isMain, repeatUnit, repeatEvery, anchor, startsOnAnchor) VALUES (4, 'Shop', 150000, 'GBP', 1, 'WEEK', 4, 20845, 0)")
+        old.execSQL("INSERT INTO changes (id, incomeId, nominal, date, amount) VALUES (1, 4, 20845, 20844, 0)")
+        old.execSQL("INSERT INTO balance (id, amount, currency, date) VALUES (1, -500, 'GBP', 20850)")
+    }
+
+    private fun upgrade(version: Int, more: (SQLiteDatabase) -> Unit = {}) = runTest {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val file = context.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }
-        val schema = JSONObject(File("schemas/io.github.itzaeksia.plutus.data.PlutusDatabase/1.json").readText()).getJSONObject("database")
+        val schema = JSONObject(File("schemas/io.github.itzaeksia.plutus.data.PlutusDatabase/$version.json").readText()).getJSONObject("database")
         SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
             val tables = schema.getJSONArray("entities")
             for (i in 0 until tables.length()) {
@@ -46,7 +55,8 @@ class UpgradeTest {
                     "VALUES (7, 'Rent', 'BILL', 82550, 'GBP', 'HOUSING', 'WEEK', 4, 20845, 1, 'Monzo', '', 'Flat 2', 'ACTIVE', 0)",
             )
             old.execSQL("INSERT INTO events (id, itemId, type, date) VALUES (3, 7, 'ADDED', 20810)")
-            old.version = 1
+            more(old)
+            old.version = version
         }
         val database = Room.databaseBuilder(context, PlutusDatabase::class.java, "old.db").allowMainThreadQueries().build()
         val entry = database.items().watchAll().first().single()
@@ -59,7 +69,12 @@ class UpgradeTest {
             entry.item,
         )
         assertEquals(listOf(EventType.ADDED), entry.events.map { it.type })
-        assertEquals(emptyList(), database.pay().watchIncomes().first())
+        val incomes = database.pay().watchIncomes().first()
+        if (version == 1) assertEquals(emptyList(), incomes) else {
+            assertEquals("Shop", incomes.single().income.name)
+            assertEquals(listOf<Long?>(0), incomes.single().changes.map { it.amount })
+            assertEquals(-500, database.pay().watchBalance().first()?.amount)
+        }
         database.close()
     }
 }

@@ -48,6 +48,7 @@ import io.github.itzaeksia.plutus.data.Settings
 import io.github.itzaeksia.plutus.model.BankHolidays
 import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.model.IncomeWithChanges
+import io.github.itzaeksia.plutus.model.RemindRule
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.theme.Fonts
 import io.github.itzaeksia.plutus.theme.LocalShades
@@ -65,6 +66,9 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onLook: () -> Unit,
     onPay: () -> Unit,
+    onReminders: () -> Unit,
+    onCards: () -> Unit,
+    remindersOk: Boolean,
     onLink: (String) -> Unit,
 ) {
     val shades = LocalShades.current
@@ -79,6 +83,8 @@ fun SettingsScreen(
             val themes = if (settings.followPhone) "${settings.night.label} and ${settings.day.label}" else settings.single.label
             SettingRow("Look", "$themes, ${settings.font.label.replaceFirstChar { it.lowercase() }.takeIf { settings.font == ReadingFont.PHONE } ?: settings.font.label}", onClick = onLook)
             SettingRow("Income", if (incomes.isEmpty()) "Add when you're paid" else incomes.joinToString(", ") { it.income.name }, onClick = onPay)
+            SettingRow("Reminders", if (remindersOk) RemindRule.describe(RemindRule.days(settings.remind, RemindRule.NONE)) + " at ${settings.remindTime}" else "Something needs turning on", onClick = onReminders)
+            SettingRow("Cards", "See what stops when one runs out", onClick = onCards)
             SettingRow("Main currency", "Shown first, and used for anything new", settings.currency) { pickingCurrency = true }
 
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

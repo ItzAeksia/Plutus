@@ -41,7 +41,7 @@ class DraftTest {
     @Test
     fun `editing keeps the status, id and archive`() {
         val item = assertNotNull(good.toItem(null)).copy(id = 7, status = Status.PAUSED, archived = true)
-        val saved = assertNotNull(Draft.from(item, today, england).copy(amount = "13.99").toItem(item))
+        val saved = assertNotNull(Draft.from(ItemWithEvents(item, emptyList()), today, england).copy(amount = "13.99").toItem(item))
         assertEquals(item.copy(amount = 1399), saved)
     }
 
@@ -49,14 +49,14 @@ class DraftTest {
     fun `editing in a short month keeps the 31st`() {
         val item = assertNotNull(good.copy(schedule = ScheduleDraft(date = LocalDate.parse("2027-01-31"))).toItem(null))
         val february = LocalDate.parse("2027-02-10")
-        val saved = assertNotNull(Draft.from(item, february, england).toItem(item))
+        val saved = assertNotNull(Draft.from(ItemWithEvents(item, emptyList()), february, england).toItem(item))
         assertEquals(LocalDate.parse("2027-03-31"), saved.schedule.upcoming(LocalDate.parse("2027-03-01"), 1, null, emptyList(), england).single().date)
     }
 
     @Test
     fun `an unusual repeat opens as custom`() {
         val item = assertNotNull(good.copy(schedule = good.schedule.copy(every = "10")).toItem(null))
-        assertTrue(Draft.from(item, today, england).schedule.custom)
+        assertTrue(Draft.from(ItemWithEvents(item, emptyList()), today, england).schedule.custom)
     }
 
     @Test

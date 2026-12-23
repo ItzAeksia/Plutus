@@ -1,11 +1,16 @@
 package io.github.itzaeksia.plutus.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -61,6 +66,19 @@ import io.github.itzaeksia.plutus.theme.LocalShades
 fun PlutusRoot(model: MainViewModel, settings: Settings) {
     val shades = LocalShades.current
     val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        model.changeSettings { it.copy(remindersOffered = true) }
+        model.refresh()
+    }
+    val fixes = Fixes(
+        notifications = {
+            // Android only shows its question once or twice. After that, its settings are the way in.
+            if (Build.VERSION.SDK_INT >= 33 && !settings.remindersOffered) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else openSettings(context, Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName))
+        },
+        exact = { if (Build.VERSION.SDK_INT >= 31) openSettings(context, Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))) },
+        battery = { openSettings(context, Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) },
+    )
     Box(Modifier.fillMaxSize().background(shades.bg).displayCutoutPadding()) {
         when (model.data) {
             Data.LOADING -> Unit
@@ -71,14 +89,14 @@ fun PlutusRoot(model: MainViewModel, settings: Settings) {
                     targetState = model.screen,
                     transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
                     label = "screen",
-                ) { screen -> Page(screen, model, settings) { openLink(context, it) } }
+                ) { screen -> Page(screen, model, settings, fixes) { openLink(context, it) } }
             }
         }
     }
 }
 
 @Composable
-private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLink: (String) -> Unit) {
+private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes: Fixes, onLink: (String) -> Unit) {
     when (screen) {
         Screen.Home, Screen.Everything -> Tabs(screen, model::showTab, model::add) { space ->
             if (screen == Screen.Home) {
@@ -90,6 +108,11 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLin
                     onSeeAll = { model.showTab(Screen.Everything) },
                     onPay = { if (model.incomes.isEmpty()) model.addPay() else model.open(Screen.Pay) },
                     onBalance = model::saveBalance,
+                    cards = model.cards,
+                    onCards = { model.open(Screen.Cards) },
+                    offerReminders = !model.health.notifications && !settings.remindersOffered,
+                    onReminders = fixes.notifications,
+                    onNoReminders = { model.changeSettings { it.copy(remindersOffered = true) } },
                 )
             } else {
                 ListScreen(model.items, model.today, settings.region, space, onOpen = { model.open(Screen.Detail(it)) }, onAdd = model::add)
@@ -111,24 +134,39 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, onLin
                     onLink = onLink,
                     onChange = model::putChange,
                     onReset = model::deleteChange,
+                    onPrice = model::putPrice,
+                    onRemovePrice = model::deletePrice,
+                    onPaid = { payment, paid -> model.setPaid(screen.id, payment, paid) },
                 )
             }
         }
         Screen.Edit -> model.draft?.let { draft ->
             EditScreen(
                 draft, model.draftChanged, model.today, settings.region,
-                usedPaymentMethods = remember(model.items) { model.items.map { it.item.paymentMethod }.filter { it.isNotBlank() }.distinct().take(8) },
+                usedPaymentMethods = remember(model.items, model.cards) { (model.cards.map { it.name } + model.items.map { it.item.paymentMethod }).filter { it.isNotBlank() }.distinct().take(8) },
                 onChange = { model.draft = it },
                 onSave = model::save,
                 onClose = model::back,
                 onTab = model::switchAdding,
+                priceNow = remember(draft.id) { model.items.firstOrNull { it.item.id == draft.id }?.priceOn(model.today) },
+                usualReminders = settings.remind,
+                exactAllowed = model.health.exact,
+                onAllowExact = fixes.exact,
             )
         }
         Screen.SettingsPage -> SettingsScreen(
             settings, model.incomes, model::changeSettings, model::back,
             onLook = { model.open(Screen.Look) },
             onPay = { model.open(Screen.Pay) },
+            onReminders = { model.open(Screen.Reminders) },
+            onCards = { model.open(Screen.Cards) },
+            remindersOk = model.health.notifications,
             onLink = onLink,
+        )
+        Screen.Reminders -> RemindersScreen(settings, model.health, fixes, model::changeSettings, model::back, model::testReminder, model::testAlarm)
+        Screen.Cards -> CardsScreen(
+            model.cards, model.items, model.today, settings.region, model::back, model::saveCard, model::deleteCard,
+            onOpen = { model.open(Screen.Detail(it)) },
         )
         Screen.Look -> LookScreen(settings, model::changeSettings, model::back)
         Screen.Pay -> PayScreen(
@@ -210,6 +248,14 @@ fun UnreadableScreen(onRetry: () -> Unit, onStartAgain: () -> Unit) {
     if (asking) Ask("Delete everything?", "Every subscription and bill in Plutus will be gone for good.", "Delete everything", "Keep it", { asking = false }) {
         asking = false
         onStartAgain()
+    }
+}
+
+private fun openSettings(context: Context, intent: Intent) {
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "Open your phone's settings and find Plutus under Apps", Toast.LENGTH_LONG).show()
     }
 }
 

@@ -10,7 +10,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 > Get the APK from [Releases](https://github.com/ItzAeksia/Plutus/releases).
 >
-> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals and paydays. Reminders and receipts come next.
+> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals, paydays and reminders. Receipts come next.
 
 ## What it does now
 
@@ -28,6 +28,17 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - Amounts are only ever what you type in, and you can leave them blank
 - Type your bank balance to correct what's left. It lasts until your next main payday
 - Irregular pay works too: you enter each payday
+
+**Reminders and deadlines**
+
+- A reminder before each payment, the day before at 9am unless you change it. Anything can have its own days, or none
+- **Free trials** get a loud alarm the day before they start charging, using your alarm volume
+- **Contracts** show when you can upgrade, the last day to say you're leaving, and when they end. The number of days is up to you
+- **Cards:** add when one runs out, and see everything that will stop working. Only a name and a date, never the number
+- **Price changes** from a date, such as £12.99 from March, with a week's warning
+- Paid, Snooze and Cancelled buttons on the notification
+- The home screen lists trials, contracts and cards with a date coming up
+- Checks whether your phone might hold reminders back, and has a test button
 
 **Dates, for bills and pay alike**
 
@@ -54,13 +65,16 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 - Plutus doesn't have Android's internet permission, so it can't send your data anywhere. You can check this in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml). Links you add open in your browser.
 - Your entries are kept in an encrypted database (SQLCipher). Its key is locked by your phone's own key store and can't leave the phone.
+- It asks to show notifications, to set reminders again after a restart, and, for the free trial alarm, to use exact alarms. Names and amounts stay off the lock screen if your phone hides sensitive notifications.
 - Nothing goes to cloud backup, and nothing is copied when you switch phones.
 
 ## Good to know
 
 - **There's no backup yet.** Uninstalling Plutus or losing your phone loses your entries. A password-protected backup is planned.
 - Cancelling something in Plutus only changes Plutus. You still need to cancel with the company.
-- Changing an amount changes it for earlier payments this month too, until dated price changes arrive.
+- Ordinary reminders can be a little late, because Android bundles them to save battery. The free trial alarm is exact, if you allow it.
+- Some phones, Samsung included, put apps to sleep if you don't open them often. **Settings > Reminders** says if yours might, and how to stop it.
+- 30 days is a common length for upgrades and notice, but it varies, so check your contract.
 - Something due on payday itself isn't counted as leaving before it.
 - "Left after bills" only knows about the bills you've added, not food shopping or other spending. That comes with receipts.
 - Bank holidays are built in up to the end of 2028. After that, only weekends count until you update.
@@ -68,10 +82,9 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 ## Coming next
 
-1. Reminders, free trials, contract end dates, expiring cards and price changes
-2. Receipts read from a photo on the phone, and one-off spending
-3. Shared costs, money saved, and "what if I cancelled these?"
-4. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
+1. Receipts read from a photo on the phone, and one-off spending
+2. Shared costs, money saved, and "what if I cancelled these?"
+3. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
 
 ## Build it yourself
 

@@ -36,6 +36,7 @@ import io.github.itzaeksia.plutus.model.ScheduleDraft
 import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.model.WeekendRule
 import io.github.itzaeksia.plutus.model.upcoming
+import io.github.itzaeksia.plutus.model.short
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
 import java.time.Month

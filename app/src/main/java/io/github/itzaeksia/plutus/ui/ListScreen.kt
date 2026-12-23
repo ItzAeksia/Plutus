@@ -48,7 +48,7 @@ fun arrange(items: List<ItemWithEvents>, filter: Filter, order: Order, today: Lo
     return items.filter(filter.keeps).sortedWith(
         when (order) {
             Order.NEXT -> compareBy<ItemWithEvents> { it.nextPayment(today, region)?.date ?: LocalDate.MAX }.then(name)
-            Order.COST -> compareBy<ItemWithEvents> { it.item.currency }.thenByDescending { it.item.schedule.yearly(it.item.money) }.then(name)
+            Order.COST -> compareBy<ItemWithEvents> { it.item.currency }.thenByDescending { it.yearly(today) }.then(name)
             Order.NAME -> name
         },
     )

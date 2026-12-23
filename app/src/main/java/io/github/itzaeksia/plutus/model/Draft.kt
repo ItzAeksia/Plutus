@@ -103,7 +103,21 @@ data class Draft(
     val paymentMethod: String = "",
     val cancelLink: String = "",
     val notes: String = "",
+    val remind: String = RemindRule.USUAL,
+    val trialEnds: LocalDate? = null,
+    val contractEnds: LocalDate? = null,
+    val noticeDays: String = "30",
+    val upgradeDays: String = "30",
 ) {
+    private fun days(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in 0..365 }
+
+    /** Charged for the first time when the trial ends, so the first payment follows that date. */
+    fun withTrial(ends: LocalDate?): Draft =
+        if (ends == null) copy(trialEnds = null) else copy(trialEnds = ends, schedule = schedule.copy(date = ends.plusDays(1), startsOnDate = true))
+
+    val paidWithError: String? get() = if (looksLikeCardNumber(paymentMethod)) "Use a name, not the card number" else null
+    val contractError: String? get() = if (contractEnds != null && (days(noticeDays) == null || days(upgradeDays) == null)) "Use a number of days from 0 to 365" else null
+
     val money: Money? get() = Currencies.parse(amount, currency)?.takeIf { it.isPositive }
 
     val nameError: String? get() = if (name.isBlank()) "Give it a name" else null
@@ -115,7 +129,7 @@ data class Draft(
         }
     val linkError: String? get() = if (cancelLink.isBlank() || webLink(cancelLink) != null) null else "That isn't a web address"
 
-    val firstError: String? get() = nameError ?: amountError ?: schedule.error ?: linkError
+    val firstError: String? get() = nameError ?: amountError ?: schedule.error ?: contractError ?: paidWithError ?: linkError
 
     /** [original] keeps what the form doesn't show, such as whether the item is paused. Null if something needs fixing. */
     fun toItem(original: Item?): Item? {
@@ -132,15 +146,20 @@ data class Draft(
             paymentMethod = paymentMethod.trim(),
             cancelLink = webLink(cancelLink).orEmpty(),
             notes = notes.trim(),
+            remind = remind,
+            trialEnds = trialEnds,
+            contractEnds = contractEnds,
+            noticeDays = days(noticeDays) ?: 30,
+            upgradeDays = days(upgradeDays) ?: 30,
         )
     }
 
     companion object {
-        fun from(item: Item, today: LocalDate, region: HolidayRegion) = Draft(
+        fun from(entry: ItemWithEvents, today: LocalDate, region: HolidayRegion) = entry.item.let { item -> Draft(
             id = item.id,
             kind = item.kind,
             name = item.name,
-            amount = Currencies.plain(item.money, item.currency),
+            amount = Currencies.plain(entry.priceOn(today), item.currency),
             currency = item.currency,
             category = item.category,
             categoryChosen = true,
@@ -148,7 +167,15 @@ data class Draft(
             paymentMethod = item.paymentMethod,
             cancelLink = item.cancelLink,
             notes = item.notes,
-        )
+            remind = item.remind,
+            trialEnds = item.trialEnds,
+            contractEnds = item.contractEnds,
+            noticeDays = item.noticeDays.toString(),
+            upgradeDays = item.upgradeDays.toString(),
+        ) }
+
+        /** Card numbers have 12 digits or more. Plutus never needs one, so it won't store one. */
+        fun looksLikeCardNumber(text: String) = text.count { it.isDigit() } >= 12
 
         fun amountHint(currency: String) = "Enter an amount such as ${if (Currencies.of(currency).digits == 0) "1500" else "9.99"}"
 

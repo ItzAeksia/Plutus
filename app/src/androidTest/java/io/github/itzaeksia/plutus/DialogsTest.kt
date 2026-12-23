@@ -17,11 +17,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.itzaeksia.plutus.data.Settings
 import io.github.itzaeksia.plutus.model.Balance
+import io.github.itzaeksia.plutus.model.PayCard
 import io.github.itzaeksia.plutus.model.Payment
 import io.github.itzaeksia.plutus.money.Money
 import io.github.itzaeksia.plutus.theme.Palette
 import io.github.itzaeksia.plutus.theme.PlutusTheme
 import io.github.itzaeksia.plutus.ui.BalanceDialog
+import io.github.itzaeksia.plutus.ui.CardDialog
 import io.github.itzaeksia.plutus.ui.ChangeDialog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,7 +59,7 @@ class DialogsTest {
         shoot("dialog-balance")
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
-        assertEquals(listOf<Balance?>(Balance(amount = -2050, currency = "GBP", date = today)), saved)
+        assertEquals(listOf(-2050L to today), saved.map { it?.amount to it?.date })
     }
 
     @Test
@@ -90,5 +92,34 @@ class DialogsTest {
         compose.waitForIdle()
         assertEquals(listOf(payday to null, payday to Money.ZERO), saved)
         assertTrue(reset)
+    }
+
+    @Test
+    fun aCardNeedsANameAndDateButNeverItsNumber() {
+        val saved = mutableListOf<PayCard>()
+        show { CardDialog(PayCard(name = "", expires = today), true, {}, {}, { saved += it }) }
+        compose.onNode(hasText("Month") and hasSetTextAction()).performTextInput("2")
+        compose.onNode(hasText("Year") and hasSetTextAction()).performTextInput("28")
+        compose.onNode(hasText("Name") and hasSetTextAction()).performTextInput("4111 1111 1111 1111")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNode(hasText("Name") and hasSetTextAction()).performTextReplacement("Monzo card")
+        shoot("dialog-card")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(PayCard(name = "Monzo card", expires = LocalDate.parse("2028-02-29"))), saved)
+    }
+
+    @Test
+    fun aBillCanBeTickedOff() {
+        val ticks = mutableListOf<Boolean>()
+        show {
+            ChangeDialog(
+                "Rent", Payment(payday, payday, Money(82_500)), Money(82_500), "GBP", today, "Back to normal", null,
+                onReset = {}, onClose = {}, onPaid = { ticks += it }, onSave = { _, _ -> },
+            )
+        }
+        compose.onNodeWithText("Mark as paid").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(true), ticks)
     }
 }

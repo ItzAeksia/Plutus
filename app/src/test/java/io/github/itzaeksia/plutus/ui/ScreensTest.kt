@@ -41,12 +41,17 @@ import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Kind
 import io.github.itzaeksia.plutus.model.Repeat
+import io.github.itzaeksia.plutus.model.Paid
+import io.github.itzaeksia.plutus.model.PayCard
+import io.github.itzaeksia.plutus.model.Price
 import io.github.itzaeksia.plutus.model.RepeatUnit
 import io.github.itzaeksia.plutus.model.Schedule
 import io.github.itzaeksia.plutus.model.ScheduleDraft
 import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.model.WeekendRule
+import io.github.itzaeksia.plutus.money.Money
+import io.github.itzaeksia.plutus.remind.Health
 import io.github.itzaeksia.plutus.theme.LocalShades
 import io.github.itzaeksia.plutus.theme.Palette
 import io.github.itzaeksia.plutus.theme.PlutusTheme
@@ -154,7 +159,7 @@ class ScreensTest {
 
     @Test
     fun `details show dates, cost and history`() {
-        show(Palette.PERSEPHONE) { DetailScreen(sample[4], today, england, {}, {}, {}, {}, {}, {}, {}, {}) }
+        show(Palette.PERSEPHONE) { DetailScreen(sample[4], today, england, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }) }
         shoot("detail")
         compose.onNodeWithText("£155.88 a year").assertIsDisplayed()
         compose.onNodeWithText("Sun 14 Feb").performScrollTo().assertIsDisplayed()
@@ -249,11 +254,13 @@ class ScreensTest {
     fun `settings open the look and pay pages`() {
         val opened = mutableListOf<String>()
         var settings by mutableStateOf(Settings())
-        show(Palette.NIGHT) { SettingsScreen(settings, pay, { settings = it(settings) }, {}, { opened += "look" }, { opened += "pay" }, {}) }
+        show(Palette.NIGHT) { SettingsScreen(settings, pay, { settings = it(settings) }, {}, { opened += "look" }, { opened += "pay" }, { opened += "reminders" }, { opened += "cards" }, true, {}) }
         shoot("settings")
         compose.onNodeWithText("Night and Light, phone font").performClick()
         compose.onNodeWithText("Shop, School").performClick()
-        assertEquals(listOf("look", "pay"), opened)
+        compose.onNodeWithText("The day before at 09:00").performClick()
+        compose.onNodeWithText("Cards").performClick()
+        assertEquals(listOf("look", "pay", "reminders", "cards"), opened)
         compose.onNodeWithText("Scotland").performScrollTo().performClick()
         assertEquals(HolidayRegion.SCOTLAND, settings.region)
     }
@@ -281,6 +288,96 @@ class ScreensTest {
         }
         compose.onNodeWithText("Atkinson Hyperlegible").performScrollTo().performClick()
         assertEquals(ReadingFont.ATKINSON, settings.font)
+    }
+
+    private val broadband = entry(30, "Virgin Media", 3_800, "2027-01-17", Category.PHONE_INTERNET, kind = Kind.BILL).let {
+        it.copy(item = it.item.copy(contractEnds = LocalDate.parse("2027-02-28")), prices = listOf(Price(1, 30, LocalDate.parse("2027-04-01"), 4_150)), paid = listOf(Paid(30, LocalDate.parse("2027-01-17"), 1)))
+    }
+    private val trial = entry(31, "Disney+", 899, "2027-01-19", Category.TV).let {
+        it.copy(item = it.item.copy(trialEnds = LocalDate.parse("2027-01-18"), schedule = it.item.schedule.copy(startsOnAnchor = true)))
+    }
+    private val monzo = PayCard(1, "Monzo card", LocalDate.parse("2027-02-28"))
+
+    @Test
+    fun `home warns about trials, contracts and cards`() {
+        var opened = 0L
+        show(Palette.NIGHT) {
+            Tabs(Screen.Home, {}, {}) {
+                HomeScreen(listOf(trial, broadband, sample[5]), pay, null, today, "GBP", england, it, { id -> opened = id }, {}, {}, {}, {}, {}, listOf(monzo), {}, offerReminders = true)
+            }
+        }
+        shoot("deadlines")
+        compose.onNodeWithText("Turn on reminders").assertExists()
+        compose.onNodeWithText("Free trial: cancel by Mon 18 Jan").performScrollTo().performClick()
+        assertEquals(31, opened)
+        compose.onNodeWithText("You can upgrade from Fri 29 Jan").assertExists()
+    }
+
+    @Test
+    fun `details show a contract's dates, a coming price and a paid tick`() {
+        var removed: Price? = null
+        show(Palette.NIGHT) { DetailScreen(broadband, today, england, {}, {}, {}, {}, {}, {}, {}, {}, {}, { removed = it }, { _, _ -> }) }
+        shoot("contract")
+        compose.onNodeWithText("Leaving? Tell them by").performScrollTo().assertIsDisplayed()
+        assertEquals(2, compose.onAllNodesWithText("Fri 29 Jan").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Paid").assertExists()
+        compose.onNodeWithContentDescription("Remove this price change").performScrollTo().performClick()
+        assertEquals(4_150L, removed?.amount)
+    }
+
+    @Test
+    fun `a trial and contract can be set up on the form`() {
+        var draft by mutableStateOf(Draft(name = "Disney+", amount = "8.99", schedule = ScheduleDraft(date = today)))
+        show(Palette.NIGHT) { EditScreen(draft, true, today, england, emptyList(), { draft = it }, {}, {}, {}, exactAllowed = false) }
+        compose.onNodeWithText("It's a free trial").performScrollTo().performClick()
+        assertEquals(LocalDate.parse("2027-01-21"), draft.trialEnds)
+        assertEquals(LocalDate.parse("2027-01-22"), draft.toItem(null)?.schedule?.anchor)
+        compose.onNodeWithText("Allow the alarm to be on time").assertExists()
+        compose.onNodeWithText("It has a contract").performScrollTo().performClick()
+        compose.onNodeWithText("Pick days").performScrollTo().performClick()
+        compose.onNodeWithText("A week").performScrollTo().performClick()
+        shoot("extras")
+        assertEquals("7,1", draft.remind)
+        assertEquals(LocalDate.parse("2027-12-15"), draft.toItem(null)?.noticeBy)
+    }
+
+    @Test
+    fun `a changed price asks when it started`() {
+        val answers = mutableListOf<Boolean>()
+        var draft by mutableStateOf(Draft.from(sample[4], today, england))
+        show(Palette.NIGHT) { EditScreen(draft, true, today, england, emptyList(), { draft = it }, { answers += it }, {}, {}, priceNow = Money(1_299)) }
+        compose.onNodeWithText("Save").performClick()
+        draft = draft.copy(amount = "14.99")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("From today").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("It was always this").performClick()
+        assertEquals(listOf(false, true, false), answers)
+    }
+
+    @Test
+    fun `the reminders page says what needs fixing`() {
+        var settings by mutableStateOf(Settings())
+        val fixed = mutableListOf<String>()
+        val fixes = Fixes({ fixed += "notifications" }, { fixed += "exact" }, { fixed += "battery" })
+        show(Palette.NIGHT) { RemindersScreen(settings, Health(false, false, false), fixes, { settings = it(settings) }, {}, { fixed += "test" }, { fixed += "loud" }) }
+        shoot("reminders")
+        for (label in listOf("Allow notifications", "Allow exact alarms", "Open app settings", "Send one in a minute", "Sound the trial alarm now")) compose.onNodeWithText(label).performScrollTo().performClick()
+        assertEquals(listOf("notifications", "exact", "battery", "test", "loud"), fixed)
+        compose.onNodeWithText("3 days").performScrollTo().performClick()
+        assertEquals("3,1", settings.remind)
+    }
+
+    @Test
+    fun `the cards page lists what will fail`() {
+        show(Palette.NIGHT) { CardsScreen(listOf(monzo), sample, today, england, {}, {}, {}, {}) }
+        shoot("cards")
+        compose.onNodeWithText("Runs out at the end of February 2027").assertIsDisplayed()
+        compose.onNodeWithText("Netflix").performScrollTo().assertIsDisplayed()
+        // The gym is paused, so it won't be charged.
+        compose.onNodeWithText("PureGym").assertDoesNotExist()
+        assertEquals(LocalDate.parse("2028-02-29"), cardExpiry("2", "28"))
+        for ((month, year) in listOf("13" to "28", "" to "28", "2" to "", "2" to "1999")) assertEquals(null, cardExpiry(month, year))
     }
 
     @Test

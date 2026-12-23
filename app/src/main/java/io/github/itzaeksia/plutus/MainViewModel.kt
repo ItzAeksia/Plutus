@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.itzaeksia.plutus.data.CardDao
 import io.github.itzaeksia.plutus.data.ItemDao
 import io.github.itzaeksia.plutus.data.PayDao
 import io.github.itzaeksia.plutus.data.PlutusDatabase
@@ -18,6 +19,11 @@ import io.github.itzaeksia.plutus.model.Draft
 import io.github.itzaeksia.plutus.model.IncomeDraft
 import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.Kind
+import io.github.itzaeksia.plutus.model.Paid
+import io.github.itzaeksia.plutus.model.PayCard
+import io.github.itzaeksia.plutus.model.Payment
+import io.github.itzaeksia.plutus.model.Price
+import io.github.itzaeksia.plutus.remind.Health
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.ScheduleDraft
 import io.github.itzaeksia.plutus.model.ScheduleType
@@ -37,6 +43,8 @@ sealed interface Screen {
     data object Look : Screen
     data object Pay : Screen
     data object EditPay : Screen
+    data object Reminders : Screen
+    data object Cards : Screen
 }
 
 enum class Data { LOADING, READY, UNREADABLE }
@@ -52,6 +60,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var incomes by mutableStateOf<List<IncomeWithChanges>>(emptyList())
         private set
     var balance by mutableStateOf<Balance?>(null)
+        private set
+    var cards by mutableStateOf<List<PayCard>>(emptyList())
+        private set
+    var health by mutableStateOf(Health())
         private set
     var today: LocalDate by mutableStateOf(LocalDate.now())
         private set
@@ -87,11 +99,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 data = Data.UNREADABLE
                 return@launch
             }
-            combine(opened.items().watchAll(), opened.pay().watchIncomes(), opened.pay().watchBalance(), ::Triple).collect { (all, sources, typed) ->
-                items = all
-                incomes = sources
-                balance = typed
+            combine(opened.items().watchAll(), opened.pay().watchIncomes(), opened.pay().watchBalance(), opened.cards().watchAll()) { all, sources, typed, held ->
+                {
+                    items = all
+                    incomes = sources
+                    balance = typed
+                    cards = held
+                }
+            }.collect { show ->
+                show()
                 data = Data.READY
+                openAsked()
+                app.reminders.check()
             }
         }
     }
@@ -105,11 +124,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Called whenever the app comes back to the front, since the day may have changed. */
-    fun refreshToday() {
+    fun refresh() {
         today = LocalDate.now()
+        health = app.reminders.health()
+        if (data == Data.READY) viewModelScope.launch { app.reminders.check() }
     }
 
-    fun changeSettings(edit: (Settings) -> Settings) = app.settings.change(edit)
+    fun changeSettings(edit: (Settings) -> Settings) {
+        app.settings.change(edit)
+        viewModelScope.launch { app.reminders.check() }
+    }
+
+    private var asked: Long? = null
+
+    /** Goes to what a notification was about, once the data is there. */
+    fun openFromReminder(id: Long) {
+        asked = id
+        openAsked()
+    }
+
+    private fun openAsked() {
+        val id = asked ?: return
+        if (data != Data.READY) return
+        asked = null
+        // Whatever's half typed matters more.
+        if (screen != Screen.Edit && screen != Screen.EditPay && items.any { it.item.id == id }) open(Screen.Detail(id))
+    }
+
+    fun testReminder() = app.reminders.testIn(60_000)
+
+    fun testAlarm() = app.reminders.testLoud()
 
     fun showTab(tab: Screen) {
         stack.clear()
@@ -159,7 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         stack[stack.lastIndex] = Screen.Edit
     }
 
-    fun edit(entry: ItemWithEvents) = startDraft(Draft.from(entry.item, today, settings.value.region))
+    fun edit(entry: ItemWithEvents) = startDraft(Draft.from(entry, today, settings.value.region))
 
     private fun startDraft(new: Draft) {
         draft = new
@@ -167,16 +211,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         open(Screen.Edit)
     }
 
-    fun save() {
+    fun save(fromToday: Boolean) {
         if (saving) return
         val form = draft ?: return
-        val original = items.firstOrNull { it.item.id == form.id }?.item
-        val item = form.toItem(original) ?: return
+        val original = items.firstOrNull { it.item.id == form.id }
+        val item = form.toItem(original?.item) ?: return
         val dao = database?.items() ?: return
         saving = true
         viewModelScope.launch {
             try {
-                if (original == null) dao.add(item, today) else dao.update(item)
+                if (original == null) dao.add(item, today) else original.edited(item, today, fromToday).let { (new, price) -> dao.save(new, price) }
                 if (screen == Screen.Edit) back()
             } finally {
                 saving = false
@@ -237,6 +281,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setStatus(id: Long, status: Status) = change { it.setStatus(id, status, today) }
 
     fun setArchived(id: Long, archived: Boolean) = change { it.setArchived(id, archived, today) }
+
+    fun putPrice(price: Price) = change { it.put(price) }
+
+    fun deletePrice(price: Price) = change { it.deletePrice(price.id) }
+
+    fun setPaid(id: Long, payment: Payment, paid: Boolean) = change {
+        if (paid) it.put(Paid(id, payment.nominal, System.currentTimeMillis())) else it.unpay(id, payment.nominal)
+    }
+
+    fun saveCard(card: PayCard) = changeCards { it.save(card) }
+
+    fun deleteCard(card: PayCard) = changeCards { it.delete(card.id) }
+
+    private fun changeCards(action: suspend (CardDao) -> Unit) {
+        val dao = database?.cards() ?: return
+        viewModelScope.launch { action(dao) }
+    }
 
     fun delete(id: Long) {
         if (screen == Screen.Detail(id)) back()

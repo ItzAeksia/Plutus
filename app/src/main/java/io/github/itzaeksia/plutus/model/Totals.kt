@@ -13,7 +13,7 @@ data class CurrencyTotals(
     val currency: String,
     /** Every payment dated in this calendar month, already gone or not. */
     val thisMonth: Money,
-    /** The part of [thisMonth] dated today or later. */
+    /** The part of [thisMonth] dated today or later and not marked as paid. */
     val stillToLeave: Money,
     val monthly: Money,
     val yearly: Money,
@@ -27,20 +27,20 @@ fun totals(items: List<ItemWithEvents>, today: LocalDate, main: String, region: 
     val month = YearMonth.from(today)
     return items.groupBy { it.item.currency }.map { (currency, group) ->
         val payments = group.flatMap { entry ->
-            entry.payments(month.atDay(1), month.atEndOfMonth(), region).map { it.date to it.amount!! }
+            entry.payments(month.atDay(1), month.atEndOfMonth(), region)
         }
-        val active = group.filter { it.item.status == Status.ACTIVE }.map { it.item }
+        val active = group.filter { it.item.status == Status.ACTIVE }
         CurrencyTotals(
             currency = currency,
-            thisMonth = payments.map { it.second }.sum(),
-            stillToLeave = payments.filter { it.first >= today }.map { it.second }.sum(),
-            monthly = active.sumOfMoney { it.schedule.monthly(it.money) },
-            yearly = active.sumOfMoney { it.schedule.yearly(it.money) },
-            categories = active.groupBy { it.category }.map { (category, list) ->
+            thisMonth = payments.map { it.amount!! }.sum(),
+            stillToLeave = payments.filter { it.date >= today && !it.paid }.map { it.amount!! }.sum(),
+            monthly = active.sumOfMoney { it.monthly(today) },
+            yearly = active.sumOfMoney { it.yearly(today) },
+            categories = active.groupBy { it.item.category }.map { (category, list) ->
                 CategoryTotal(
                     category,
-                    list.sumOfMoney { it.schedule.monthly(it.money) },
-                    list.sumOfMoney { it.schedule.yearly(it.money) },
+                    list.sumOfMoney { it.monthly(today) },
+                    list.sumOfMoney { it.yearly(today) },
                     list.size,
                 )
             }.sortedWith(compareByDescending<CategoryTotal> { it.yearly }.thenBy { it.category }),

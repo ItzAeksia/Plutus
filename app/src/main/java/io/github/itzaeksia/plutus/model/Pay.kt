@@ -1,5 +1,6 @@
 package io.github.itzaeksia.plutus.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -54,6 +55,8 @@ data class Balance(
     val amount: Long,
     val currency: String,
     val date: LocalDate,
+    /** When it was typed, so bills already marked as paid by then aren't taken off twice. */
+    @ColumnInfo(defaultValue = "0") val at: Long = 0,
 )
 
 data class IncomeWithChanges(
@@ -119,7 +122,7 @@ fun outlook(
     val nexts = sources.mapNotNull { (name, date) -> date?.let { it to name } }
     val next = nexts.minOfOrNull { it.first }
     val leaving = if (next == null) emptyList() else items
-        .flatMap { entry -> entry.payments(today, next.minusDays(1), region).map { entry.item.currency to it.amount!! } }
+        .flatMap { entry -> entry.payments(today, next.minusDays(1), region).filter { !it.paid }.map { entry.item.currency to it.amount!! } }
         .groupBy({ it.first }, { it.second })
         .map { (currency, amounts) -> Leaving(currency, amounts.sum(), amounts.size) }
         .sortedWith(compareByDescending<Leaving> { it.currency == main.income.currency }.thenBy { it.currency })
@@ -154,7 +157,10 @@ private fun leftOver(
     }
     val known = pay.mapNotNull { (_, payday) -> payday.amount?.let { payday.date to it } }
     if (typed == null && known.isEmpty()) return null
-    val bills = items.filter { it.item.currency == currency }.flatMap { it.payments(from, lastDay, region) }.map { it.amount!! }.sum()
+    val bills = items.filter { it.item.currency == currency }.flatMap { entry ->
+        val gone = entry.paid.filter { typed != null && it.at <= typed.at }.map { it.nominal }
+        entry.payments(from, lastDay, region).filter { it.nominal !in gone }
+    }.map { it.amount!! }.sum()
     return LeftOver(
         amount = (typed?.let { Money(it.amount) } ?: Money.ZERO) + known.map { it.second }.sum() - bills,
         currency = currency,

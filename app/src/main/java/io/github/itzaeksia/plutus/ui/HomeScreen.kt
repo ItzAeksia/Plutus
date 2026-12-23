@@ -3,6 +3,7 @@ package io.github.itzaeksia.plutus.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.plutus.model.Balance
 import io.github.itzaeksia.plutus.model.CategoryTotal
 import io.github.itzaeksia.plutus.model.CurrencyTotals
+import io.github.itzaeksia.plutus.model.Deadline
 import io.github.itzaeksia.plutus.model.HolidayRegion
+import io.github.itzaeksia.plutus.model.PayCard
+import io.github.itzaeksia.plutus.model.deadlines
 import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.LeftOver
@@ -54,6 +58,7 @@ import io.github.itzaeksia.plutus.model.outlook
 import io.github.itzaeksia.plutus.model.totals
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
+import io.github.itzaeksia.plutus.model.short
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -74,6 +79,11 @@ fun HomeScreen(
     onSeeAll: () -> Unit,
     onPay: () -> Unit,
     onBalance: (Balance?) -> Unit,
+    cards: List<PayCard> = emptyList(),
+    onCards: () -> Unit = {},
+    offerReminders: Boolean = false,
+    onReminders: () -> Unit = {},
+    onNoReminders: () -> Unit = {},
 ) {
     val shades = LocalShades.current
     val all = remember(items, today, mainCurrency, region) { totals(items, today, mainCurrency, region) }
@@ -81,6 +91,7 @@ fun HomeScreen(
     val upcoming = remember(items, today, region) {
         items.mapNotNull { entry -> entry.nextPayment(today, region)?.let { it.date to entry } }.sortedBy { it.first }.take(5)
     }
+    val dates = remember(items, cards, today, region) { deadlines(items, cards, today, region) }
     var typingBalance by rememberSaveable { mutableStateOf(false) }
     var yearly by rememberSaveable { mutableStateOf(false) }
 
@@ -114,6 +125,11 @@ fun HomeScreen(
         }
         items(all, key = { "total " + it.currency }) { MonthCard(it, today, quiet = payday != null) }
         if (payday == null) item(key = "pay prompt") { PayPrompt(onPay) }
+        if (offerReminders) item(key = "offer") { ReminderOffer(onReminders, onNoReminders) }
+        if (dates.isNotEmpty()) {
+            item { SectionTitle("Don't miss", Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp)) }
+            items(dates, key = { "date ${it.itemId} ${it.cardId} ${it.date}" }) { DeadlineRow(it, today) { it.itemId?.let(onOpen) ?: onCards() } }
+        }
         if (upcoming.isNotEmpty()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -248,6 +264,44 @@ private fun LeftRow(left: LeftOver, today: LocalDate, onClick: () -> Unit) {
             Text(notes, color = soft, style = MaterialTheme.typography.bodySmall)
         }
         GlyphIcon(Glyph.EDIT, Color.White, size = 20.dp)
+    }
+}
+
+@Composable
+private fun DeadlineRow(deadline: Deadline, today: LocalDate, onClick: () -> Unit) {
+    val shades = LocalShades.current
+    val close = deadline.date <= today.plusDays(7)
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(CardShape).background(shades.surface)
+            .border(1.dp, if (close) shades.warn else shades.line, CardShape).clickable(onClickLabel = "Open", onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(42.dp).clip(TileShape).background(shades.raised), contentAlignment = Alignment.Center) {
+            GlyphIcon(if (deadline.cardId != null) Glyph.CARD else Glyph.ALARM, if (close) shades.warn else shades.main, size = 22.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(deadline.title, color = shades.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(deadline.text, color = shades.muted, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun ReminderOffer(onYes: () -> Unit, onNo: () -> Unit) {
+    val shades = LocalShades.current
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(CardShape).background(shades.surface).clickable(onClick = onYes)
+            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(42.dp).clip(TileShape).background(shades.raised), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.BELL, shades.main, size = 22.dp) }
+        Column(Modifier.weight(1f)) {
+            Text("Turn on reminders", color = shades.text, style = MaterialTheme.typography.titleMedium)
+            Text("Know before money leaves", color = shades.muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        RoundButton(Glyph.CLOSE, "Not now", onClick = onNo)
     }
 }
 

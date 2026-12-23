@@ -1,5 +1,6 @@
 package io.github.itzaeksia.plutus
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import io.github.itzaeksia.plutus.remind.ReminderCentre
 import io.github.itzaeksia.plutus.theme.PlutusTheme
 import io.github.itzaeksia.plutus.ui.PlutusRoot
 
@@ -20,6 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) follow(intent)
         setContent {
             val settings by model.settings.collectAsState()
             val palette = settings.palette(isSystemInDarkTheme())
@@ -33,6 +36,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        model.refreshToday()
+        model.refresh()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    /** Opens what a tapped notification was about. */
+    private fun follow(intent: Intent) {
+        val id = intent.getLongExtra(ReminderCentre.ITEM, 0)
+        if (id != 0L) model.openFromReminder(id)
     }
 }

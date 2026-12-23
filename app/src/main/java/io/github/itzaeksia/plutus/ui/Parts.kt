@@ -41,28 +41,15 @@ import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Status
+import io.github.itzaeksia.plutus.model.away
+import io.github.itzaeksia.plutus.model.short
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 val CardShape = RoundedCornerShape(22.dp)
 val TileShape = RoundedCornerShape(14.dp)
-
-private val dayMonth = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
-private val dayMonthYear = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK)
-
-/** "Fri 2 Jan", with the year added when it isn't this one. */
-fun LocalDate.short(today: LocalDate): String = format(if (year == today.year) dayMonth else dayMonthYear)
-
-fun LocalDate.away(today: LocalDate): String = when (val days = ChronoUnit.DAYS.between(today, this)) {
-    0L -> "Today"
-    1L -> "Tomorrow"
-    in 2L..60L -> "In $days days"
-    else -> short(today)
-}
 
 @Composable
 fun GlyphIcon(glyph: Glyph, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, says: String? = null) {
@@ -150,6 +137,7 @@ fun ItemRow(entry: ItemWithEvents, today: LocalDate, region: HolidayRegion, modi
     val item = entry.item
     val payment = remember(entry, today, region) { entry.nextPayment(today, region) }
     val next = payment?.date
+    val trial = item.trialEnds?.takeIf { it >= today && item.status == Status.ACTIVE }
     val soon = next != null && ChronoUnit.DAYS.between(today, next) <= 3
     Row(
         modifier.fillMaxWidth().clip(CardShape).background(shades.surface)
@@ -162,8 +150,8 @@ fun ItemRow(entry: ItemWithEvents, today: LocalDate, region: HolidayRegion, modi
         Column(Modifier.weight(1f)) {
             Text(item.name, color = shades.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                next?.away(today) ?: if (item.archived) "${item.status.label}, archived" else if (item.status == Status.ACTIVE) "No payments coming" else item.status.label,
-                color = if (soon) shades.warn else shades.muted,
+                trial?.let { "Free trial, cancel by ${it.short(today)}" } ?: next?.away(today) ?: if (item.archived) "${item.status.label}, archived" else if (item.status == Status.ACTIVE) "No payments coming" else item.status.label,
+                color = if (soon || trial != null) shades.warn else shades.muted,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -171,7 +159,7 @@ fun ItemRow(entry: ItemWithEvents, today: LocalDate, region: HolidayRegion, modi
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                Currencies.format(payment?.amount ?: item.money, item.currency),
+                Currencies.format(payment?.amount ?: entry.priceOn(today), item.currency),
                 color = if (next != null) shades.text else shades.muted,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,

@@ -21,6 +21,10 @@ import io.github.itzaeksia.plutus.model.Income
 import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.ItemWithEvents
+import io.github.itzaeksia.plutus.model.Paid
+import io.github.itzaeksia.plutus.model.PayCard
+import io.github.itzaeksia.plutus.model.Price
+import io.github.itzaeksia.plutus.model.Snooze
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.security.DatabaseKeyStore
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** Dates are stored as days since 1970, so they never shift with the clocks or a time zone. */
 class Converters {
@@ -36,6 +41,12 @@ class Converters {
 
     @TypeConverter
     fun dayToDate(day: Long?): LocalDate? = day?.let(LocalDate::ofEpochDay)
+
+    @TypeConverter
+    fun timeToText(time: LocalDateTime?): String? = time?.toString()
+
+    @TypeConverter
+    fun textToTime(text: String?): LocalDateTime? = text?.let(LocalDateTime::parse)
 }
 
 @Dao
@@ -46,6 +57,24 @@ abstract class ItemDao {
 
     @Query("SELECT * FROM items WHERE id = :id")
     abstract suspend fun find(id: Long): Item?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(price: Price)
+
+    @Query("DELETE FROM prices WHERE id = :id")
+    abstract suspend fun deletePrice(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(paid: Paid)
+
+    @Query("DELETE FROM paid WHERE itemId = :itemId AND nominal = :nominal")
+    abstract suspend fun unpay(itemId: Long, nominal: LocalDate)
+
+    @Transaction
+    open suspend fun save(item: Item, price: Price?) {
+        update(item)
+        if (price != null) put(price)
+    }
 
     @Insert
     abstract suspend fun insert(item: Item): Long
@@ -132,15 +161,58 @@ abstract class PayDao {
     }
 }
 
+@Dao
+abstract class CardDao {
+    @Query("SELECT * FROM cards ORDER BY expires, name")
+    abstract fun watchAll(): Flow<List<PayCard>>
+
+    @Insert
+    abstract suspend fun insert(card: PayCard): Long
+
+    @Update
+    abstract suspend fun update(card: PayCard)
+
+    @Query("SELECT * FROM cards WHERE id = :id")
+    abstract suspend fun find(id: Long): PayCard?
+
+    @Query("DELETE FROM cards WHERE id = :id")
+    abstract suspend fun delete(id: Long)
+
+    @Query("UPDATE items SET paymentMethod = :new WHERE TRIM(paymentMethod) = TRIM(:old) COLLATE NOCASE")
+    abstract suspend fun rename(old: String, new: String)
+
+    /** Renaming a card renames it on everything it pays for, so nothing comes adrift. */
+    @Transaction
+    open suspend fun save(card: PayCard) {
+        val old = find(card.id)
+        if (old == null) {
+            insert(card.copy(id = 0))
+            return
+        }
+        if (old.name != card.name) rename(old.name, card.name)
+        update(card)
+    }
+
+    @Query("SELECT * FROM snoozes")
+    abstract suspend fun snoozes(): List<Snooze>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(snooze: Snooze)
+
+    @Query("DELETE FROM snoozes WHERE name = :name")
+    abstract suspend fun unsnooze(name: String)
+}
+
 @Database(
-    entities = [Item::class, Event::class, Income::class, Change::class, Balance::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [Item::class, Event::class, Income::class, Change::class, Balance::class, Price::class, Paid::class, PayCard::class, Snooze::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class)
 abstract class PlutusDatabase : RoomDatabase() {
     abstract fun items(): ItemDao
     abstract fun pay(): PayDao
+    abstract fun cards(): CardDao
 
     companion object {
         const val NAME = "plutus.db"

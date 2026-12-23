@@ -181,7 +181,7 @@ data class Schedule(
 }
 
 /** One payment or payday. [nominal] is the date it had before being moved, which is how a change finds it again. */
-data class Payment(val nominal: LocalDate, val date: LocalDate, val amount: Money?, val changed: Boolean = false)
+data class Payment(val nominal: LocalDate, val date: LocalDate, val amount: Money?, val changed: Boolean = false, val paid: Boolean = false)
 
 /**
  * The payments that really fall between two dates, both included, earliest first. [changes] move a single

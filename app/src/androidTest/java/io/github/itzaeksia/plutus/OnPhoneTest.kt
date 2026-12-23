@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,7 +68,7 @@ class OnPhoneTest {
         runBlocking {
             val database = again.open()
             assertNotNull(database)
-            assertEquals("Secret Club", database!!.items().find(1)?.name)
+            assertEquals("Secret Club", database!!.items().watchAll().first().single().item.name)
             database.close()
         }
     }

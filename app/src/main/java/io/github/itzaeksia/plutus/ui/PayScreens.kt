@@ -45,6 +45,8 @@ import io.github.itzaeksia.plutus.model.isPaid
 import io.github.itzaeksia.plutus.model.mainSource
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
+import io.github.itzaeksia.plutus.model.short
+import io.github.itzaeksia.plutus.model.away
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
 
@@ -161,7 +163,8 @@ fun PaymentRows(payments: List<Payment>, currency: String, today: LocalDate, non
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(payment.date.short(today), color = shades.text, style = if (index == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
-                    if (payment.changed || showAmounts) {
+                    if (payment.paid) Text("Paid", color = shades.main, style = MaterialTheme.typography.bodySmall)
+                    else if (payment.changed || showAmounts) {
                         val amount = payment.amount?.let { if (payment.isPaid) Currencies.format(it, currency) else "Nothing this time" }
                         Text(
                             if (payment.changed) listOfNotNull("Changed", amount?.replaceFirstChar { it.lowercase() }).joinToString(", ") else amount.orEmpty(),
@@ -189,6 +192,9 @@ fun ChangeDialog(
     hint: String?,
     onReset: () -> Unit,
     onClose: () -> Unit,
+    needsAmount: Boolean = false,
+    /** Only for bills: ticks this payment off, or takes the tick away. */
+    onPaid: ((Boolean) -> Unit)? = null,
     onSave: (LocalDate, Money?) -> Unit,
 ) {
     val shades = LocalShades.current
@@ -200,7 +206,7 @@ fun ChangeDialog(
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
-            TextButton(enabled = !wrong, onClick = {
+            TextButton(enabled = !wrong && !(needsAmount && typed?.isPositive != true), onClick = {
                 onSave(date, typed.takeIf { it != usual })
                 onClose()
             }) { Text("Save", style = MaterialTheme.typography.labelLarge) }
@@ -212,6 +218,10 @@ fun ChangeDialog(
                 if (payment != null) Text("Only this one changes. The rest stay as they are.", style = MaterialTheme.typography.bodyMedium)
                 DateRow(date, today) { pickingDate = true }
                 Field("Amount", amount, { amount = it }, error = if (wrong) Draft.amountHint(currency) else null, hint = hint, keyboard = KeyboardType.Decimal)
+                if (payment != null && onPaid != null) QuietButton(if (payment.paid) "It isn't paid yet" else "Mark as paid", Modifier.fillMaxWidth(), if (payment.paid) null else Glyph.CHECK) {
+                    onPaid(!payment.paid)
+                    onClose()
+                }
                 if (payment?.changed == true) QuietButton(resetLabel, Modifier.fillMaxWidth()) {
                     onReset()
                     onClose()
@@ -237,7 +247,7 @@ fun BalanceDialog(balance: Balance?, currency: String, today: LocalDate, onClose
         onDismissRequest = onClose,
         confirmButton = {
             TextButton(enabled = typed != null, onClick = {
-                typed?.let { onSave(Balance(amount = it.pence, currency = currency, date = today)) }
+                typed?.let { onSave(Balance(amount = it.pence, currency = currency, date = today, at = System.currentTimeMillis())) }
                 onClose()
             }) { Text("Save", style = MaterialTheme.typography.labelLarge) }
         },

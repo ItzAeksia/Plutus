@@ -1,5 +1,6 @@
 package io.github.itzaeksia.plutus.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -41,7 +42,7 @@ data class Item(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val kind: Kind,
-    /** In the currency's smallest unit, such as pence. */
+    /** The first price, in the currency's smallest unit, such as pence. Later ones are [Price]s. */
     val amount: Long,
     val currency: String = Currencies.DEFAULT,
     val category: Category,
@@ -51,8 +52,22 @@ data class Item(
     val notes: String = "",
     val status: Status = Status.ACTIVE,
     val archived: Boolean = false,
+    /** Which reminders it gets. See [RemindRule]. */
+    @ColumnInfo(defaultValue = RemindRule.USUAL) val remind: String = RemindRule.USUAL,
+    /** The last day a free trial can be cancelled without paying. */
+    val trialEnds: LocalDate? = null,
+    val contractEnds: LocalDate? = null,
+    /** How long before the end they need telling. */
+    @ColumnInfo(defaultValue = "30") val noticeDays: Int = 30,
+    /** How long before the end they'll let you upgrade or renew. Zero when they don't. */
+    @ColumnInfo(defaultValue = "30") val upgradeDays: Int = 30,
 ) {
     val money: Money get() = Money(amount)
+
+    val upgradeFrom: LocalDate? get() = contractEnds?.minusDays(upgradeDays.toLong())?.takeIf { upgradeDays > 0 }
+
+    /** The last day to say you're leaving and still leave when the contract ends. */
+    val noticeBy: LocalDate? get() = contractEnds?.minusDays(noticeDays.toLong())
 }
 
 enum class EventType(val label: String) {
@@ -82,6 +97,8 @@ data class ItemWithEvents(
     @Embedded val item: Item,
     @Relation(parentColumn = "id", entityColumn = "itemId") val events: List<Event>,
     @Relation(parentColumn = "id", entityColumn = "itemId") val changes: List<Change> = emptyList(),
+    @Relation(parentColumn = "id", entityColumn = "itemId") val prices: List<Price> = emptyList(),
+    @Relation(parentColumn = "id", entityColumn = "itemId") val paid: List<Paid> = emptyList(),
 ) {
     /**
      * Whether payments were still being taken on [date]. A payment due on the day something is paused or
@@ -96,13 +113,43 @@ data class ItemWithEvents(
 
     /** Payments between two dates, both included, leaving out any that fell while it was paused or cancelled. */
     fun payments(from: LocalDate, to: LocalDate, region: HolidayRegion): List<Payment> =
-        item.schedule.payments(from, to, item.money, changes, region).filter { activeOn(it.date) }
+        item.schedule.payments(from, to, null, changes, region).filter { activeOn(it.date) }.map(::priced)
 
     /** The next few payments. None while it's paused or cancelled. */
     fun upcoming(today: LocalDate, count: Int, region: HolidayRegion): List<Payment> =
-        if (item.status == Status.ACTIVE) item.schedule.upcoming(today, count, item.money, changes, region) else emptyList()
+        if (item.status == Status.ACTIVE) item.schedule.upcoming(today, count, null, changes, region).map(::priced) else emptyList()
 
     fun nextPayment(today: LocalDate, region: HolidayRegion): Payment? = upcoming(today, 1, region).firstOrNull()
+
+    /** Fills in the price on the day, unless this one payment was given its own amount. */
+    private fun priced(payment: Payment) =
+        payment.copy(amount = payment.amount ?: priceOn(payment.date), paid = paid.any { it.nominal == payment.nominal })
+
+    private fun priceRow(date: LocalDate): Price? = prices.filter { it.start <= date }.maxByOrNull { it.start }
+
+    fun priceOn(date: LocalDate): Money = Money(priceRow(date)?.amount ?: item.amount)
+
+    fun nextPrice(today: LocalDate): Price? = prices.filter { it.start > today }.minByOrNull { it.start }
+
+    fun monthly(today: LocalDate): Money = item.schedule.monthly(priceOn(today))
+
+    fun yearly(today: LocalDate): Money = item.schedule.yearly(priceOn(today))
+
+    /**
+     * What to save after the form is changed. If the price is different, it either starts today, leaving
+     * earlier payments alone, or corrects the price that's been in use.
+     */
+    fun edited(new: Item, today: LocalDate, fromToday: Boolean): Pair<Item, Price?> {
+        val same = new.amount == priceOn(today).pence && new.currency == item.currency
+        val row = priceRow(today)
+        return when {
+            same -> new.copy(amount = item.amount) to null
+            new.currency != item.currency -> new to null
+            fromToday -> new.copy(amount = item.amount) to Price(itemId = item.id, start = today, amount = new.amount)
+            row != null -> new.copy(amount = item.amount) to row.copy(amount = new.amount)
+            else -> new to null
+        }
+    }
 
     private companion object {
         val SWITCHES = setOf(EventType.PAUSED, EventType.RESUMED, EventType.CANCELLED, EventType.RESTARTED)
