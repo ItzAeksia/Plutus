@@ -65,7 +65,7 @@ fun ListScreen(items: List<ItemWithEvents>, today: LocalDate, bottomSpace: Paddi
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Everything", Modifier.weight(1f).padding(vertical = 6.dp).semantics { heading() }, color = shades.text, style = MaterialTheme.typography.headlineLarge)
                 // Each tap moves to the next order.
-                QuietButton(order.label) { order = Order.entries[(order.ordinal + 1) % Order.entries.size] }
+                QuietButton(order.label, glyph = Glyph.DOWN) { order = Order.entries[(order.ordinal + 1) % Order.entries.size] }
             }
         }
         item {

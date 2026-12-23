@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -150,7 +150,7 @@ private fun Tab(glyph: Glyph, label: String, on: Boolean, onClick: () -> Unit) {
     val shades = LocalShades.current
     val colour by animateColorAsState(if (on) shades.main else shades.muted, label = "tab")
     Column(
-        Modifier.width(96.dp).clip(CircleShape).selectable(on, role = Role.Tab, onClick = onClick).padding(vertical = 7.dp),
+        Modifier.widthIn(min = 96.dp).clip(CircleShape).selectable(on, role = Role.Tab, onClick = onClick).padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

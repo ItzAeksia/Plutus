@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -118,6 +120,7 @@ fun HomeScreen(
 }
 
 /** The headline: this month, and how much of it is still to come. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MonthCard(total: CurrencyTotals, today: LocalDate) {
     val shades = LocalShades.current
@@ -144,8 +147,9 @@ private fun MonthCard(total: CurrencyTotals, today: LocalDate) {
                 Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(CircleShape).background(Color.White))
             }
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${money(gone)} gone", color = soft, style = MaterialTheme.typography.bodyMedium)
+            // Goes onto two lines when large text or large amounts need it.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${money(gone)} gone", Modifier.padding(end = 16.dp), color = soft, style = MaterialTheme.typography.bodyMedium)
                 Text("${money(total.stillToLeave)} still to leave", color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }

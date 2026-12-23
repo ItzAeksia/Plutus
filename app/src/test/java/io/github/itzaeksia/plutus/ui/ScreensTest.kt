@@ -139,7 +139,7 @@ class ScreensTest {
     fun `details show dates, cost and history`() {
         show(Palette.PERSEPHONE) { DetailScreen(sample[4], today, {}, {}, {}, {}, {}, {}) }
         shoot("detail")
-        compose.onNodeWithText("£12.99 a month on average, £155.88 a year").assertIsDisplayed()
+        compose.onNodeWithText("£155.88 a year").assertIsDisplayed()
         compose.onNodeWithText("Delete").performScrollTo().performClick()
         compose.onNodeWithText("Delete Netflix?").assertIsDisplayed()
     }

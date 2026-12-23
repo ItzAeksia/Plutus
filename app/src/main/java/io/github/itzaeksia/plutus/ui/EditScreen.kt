@@ -240,7 +240,7 @@ private fun Field(
         shape = TileShape,
         keyboardOptions = KeyboardOptions(capitalization = capitals, keyboardType = keyboard, imeAction = if (lines == 1) ImeAction.Next else ImeAction.Default),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = shades.surface, unfocusedContainerColor = shades.surface, errorContainerColor = shades.surface,
+            focusedContainerColor = shades.bg, unfocusedContainerColor = shades.bg, errorContainerColor = shades.bg,
             unfocusedBorderColor = shades.line,
         ),
     )

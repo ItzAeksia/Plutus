@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.plutus.model.Event
 import io.github.itzaeksia.plutus.model.ItemWithEvents
+import io.github.itzaeksia.plutus.model.Repeat
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.model.upcoming
 import io.github.itzaeksia.plutus.money.Currencies
@@ -73,7 +74,8 @@ fun DetailScreen(
                 Text(Currencies.format(item.money, item.currency), color = shades.text, style = MaterialTheme.typography.displayMedium)
                 Text(item.repeat.label, color = shades.muted, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "${Currencies.format(item.repeat.monthly(item.money), item.currency)} a month on average, ${Currencies.format(item.repeat.yearly(item.money), item.currency)} a year",
+                    (if (item.repeat == Repeat.MONTHLY) "" else "${Currencies.format(item.repeat.monthly(item.money), item.currency)} a month on average, ") +
+                        "${Currencies.format(item.repeat.yearly(item.money), item.currency)} a year",
                     Modifier.padding(top = 8.dp),
                     color = shades.muted,
                     style = MaterialTheme.typography.bodyMedium,

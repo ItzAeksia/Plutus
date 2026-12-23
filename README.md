@@ -2,8 +2,14 @@
 
 A subscription and bill tracker for Android. It shows what's going out each month, and never asks for a bank login. No ads, no accounts, no internet access.
 
+| This month | Two currencies | Themes |
+| --- | --- | --- |
+| ![Home screen](docs/home.png) | ![A light theme with two currencies](docs/home-light.png) | ![Theme settings](docs/settings.png) |
+
 Plutus is named after the Greek god of wealth. The icon is the letter pi, the first in his name, built from two stacks of coins.
 
+> Get the APK from [Releases](https://github.com/ItzAeksia/Plutus/releases).
+>
 > **Early version.** Plutus is being built in stages. This one covers subscriptions, bills and totals. Paydays, reminders and receipts come next.
 
 ## What it does now
