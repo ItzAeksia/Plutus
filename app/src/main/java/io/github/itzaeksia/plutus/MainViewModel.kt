@@ -1,6 +1,8 @@
 package io.github.itzaeksia.plutus
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,21 +20,32 @@ import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.Draft
 import io.github.itzaeksia.plutus.model.IncomeDraft
 import io.github.itzaeksia.plutus.model.IncomeWithChanges
+import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Kind
 import io.github.itzaeksia.plutus.model.Paid
 import io.github.itzaeksia.plutus.model.PayCard
 import io.github.itzaeksia.plutus.model.Payment
+import io.github.itzaeksia.plutus.model.Photo
 import io.github.itzaeksia.plutus.model.Price
-import io.github.itzaeksia.plutus.remind.Health
-import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.ScheduleDraft
 import io.github.itzaeksia.plutus.model.ScheduleType
+import io.github.itzaeksia.plutus.model.SpendingDraft
+import io.github.itzaeksia.plutus.model.SpendingWithPhotos
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.model.WeekendRule
+import io.github.itzaeksia.plutus.model.filledIn
+import io.github.itzaeksia.plutus.model.withoutRead
+import io.github.itzaeksia.plutus.remind.Health
+import io.github.itzaeksia.plutus.ui.Reading
+import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Home : Screen
@@ -45,6 +58,8 @@ sealed interface Screen {
     data object EditPay : Screen
     data object Reminders : Screen
     data object Cards : Screen
+    data object Receipt : Screen
+    data object SpendingList : Screen
 }
 
 enum class Data { LOADING, READY, UNREADABLE }
@@ -62,6 +77,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var balance by mutableStateOf<Balance?>(null)
         private set
     var cards by mutableStateOf<List<PayCard>>(emptyList())
+        private set
+    var spending by mutableStateOf<List<SpendingWithPhotos>>(emptyList())
         private set
     var health by mutableStateOf(Health())
         private set
@@ -92,6 +109,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openData() {
         watching?.cancel()
         data = Data.LOADING
+        var firstTime = true
         watching = viewModelScope.launch {
             val opened = app.holder.open()
             database = opened
@@ -99,17 +117,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 data = Data.UNREADABLE
                 return@launch
             }
-            combine(opened.items().watchAll(), opened.pay().watchIncomes(), opened.pay().watchBalance(), opened.cards().watchAll()) { all, sources, typed, held ->
+            combine(opened.items().watchAll(), opened.pay().watchIncomes(), opened.pay().watchBalance(), opened.cards().watchAll(), opened.spending().watchAll()) { all, sources, typed, held, spent ->
                 {
                     items = all
                     incomes = sources
                     balance = typed
                     cards = held
+                    spending = spent
                 }
             }.collect { show ->
                 show()
                 data = Data.READY
                 openAsked()
+                openShared()
+                if (firstTime) tidyPhotos()
+                firstTime = false
                 app.reminders.check()
             }
         }
@@ -119,6 +141,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         watching?.cancel()
         viewModelScope.launch {
             app.holder.wipe()
+            withContext(Dispatchers.IO) { app.photos.deleteAll() }
             openData()
         }
     }
@@ -148,7 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (data != Data.READY) return
         asked = null
         // Whatever's half typed matters more.
-        if (screen != Screen.Edit && screen != Screen.EditPay && items.any { it.item.id == id }) open(Screen.Detail(id))
+        if (screen != Screen.Edit && screen != Screen.EditPay && screen != Screen.Receipt && items.any { it.item.id == id }) open(Screen.Detail(id))
     }
 
     fun testReminder() = app.reminders.testIn(60_000)
@@ -176,6 +199,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun add() {
         payDraft = null
+        receipt = null
         startDraft(blank())
     }
 
@@ -184,24 +208,162 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * already filled in on the other tab is still there when it's opened again.
      */
     fun switchAdding(to: Adding) {
-        if (to == Adding.INCOME) {
-            if (screen == Screen.EditPay) return
-            val from = draft ?: return
-            payDraft = (payDraft ?: blankPay()).copy(name = from.name, amount = from.amount, currency = from.currency)
-            untouchedPay = blankPay()
-            stack[stack.lastIndex] = Screen.EditPay
-            return
+        val (name, amount, currency) = when (screen) {
+            Screen.Edit -> draft?.let { Triple(it.name, it.amount, it.currency) }
+            Screen.EditPay -> payDraft?.let { Triple(it.name, it.amount, it.currency) }
+            Screen.Receipt -> receipt?.let { Triple(it.shop, it.amount, it.currency) }
+            else -> null
+        } ?: return
+        stack[stack.lastIndex] = when (to) {
+            Adding.INCOME -> {
+                payDraft = (payDraft ?: blankPay()).copy(name = name, amount = amount, currency = currency)
+                untouchedPay = blankPay()
+                Screen.EditPay
+            }
+            Adding.RECEIPT -> {
+                receipt = (receipt ?: blankReceipt()).withShop(name, spending.map { it.spending }).copy(amount = amount, currency = currency)
+                untouchedReceipt = blankReceipt()
+                Screen.Receipt
+            }
+            else -> {
+                draft = (draft ?: blank()).copy(kind = if (to == Adding.BILL) Kind.BILL else Kind.SUBSCRIPTION, name = name, amount = amount, currency = currency)
+                untouched = blank()
+                Screen.Edit
+            }
         }
-        val kind = if (to == Adding.BILL) Kind.BILL else Kind.SUBSCRIPTION
-        if (screen == Screen.Edit) {
-            draft = draft?.copy(kind = kind)
-            return
-        }
-        val from = payDraft ?: return
-        draft = (draft ?: blank()).copy(kind = kind, name = from.name, amount = from.amount, currency = from.currency)
-        untouched = blank()
-        stack[stack.lastIndex] = Screen.Edit
     }
+
+    // ---- Receipts ----
+
+    var receipt by mutableStateOf<SpendingDraft?>(null)
+    private var untouchedReceipt: SpendingDraft? = null
+    val receiptChanged: Boolean get() = receipt != untouchedReceipt
+    var reading by mutableStateOf(Reading.IDLE)
+        private set
+    private var readJob: Job? = null
+    private var shared: List<Uri> = emptyList()
+
+    private fun blankReceipt() = SpendingDraft(date = today, currency = settings.value.currency, keepPhotos = settings.value.keepPhotos)
+
+    fun addReceipt() {
+        draft = null
+        payDraft = null
+        startReceipt(blankReceipt())
+    }
+
+    fun editReceipt(entry: SpendingWithPhotos) = startReceipt(SpendingDraft.from(entry))
+
+    private fun startReceipt(new: SpendingDraft) {
+        readJob?.cancel()
+        reading = Reading.IDLE
+        receipt = new
+        untouchedReceipt = new
+        open(Screen.Receipt)
+    }
+
+    /** Pictures shared from another app. They wait until the data is unlocked. */
+    fun receiveShared(photos: List<Uri>) {
+        shared = photos
+        openShared()
+    }
+
+    private fun openShared() {
+        if (shared.isEmpty() || data != Data.READY) return
+        val photos = shared
+        shared = emptyList()
+        if (screen != Screen.Receipt) addReceipt()
+        addPhotos(photos)
+    }
+
+    /** Stores the photos, then reads all of them together as one receipt. */
+    fun addPhotos(photos: List<Uri>) {
+        if (photos.isEmpty()) return
+        // The camera can push the app out of memory, and the form with it.
+        if (receipt == null) addReceipt()
+        readAgain {
+            for (uri in photos.take(MOST_PHOTOS)) {
+                val photo = withContext(Dispatchers.IO) { app.photos.import(uri) }
+                receipt = receipt?.let { it.copy(photos = it.photos + photo) }
+            }
+        }
+    }
+
+    /** What the photo filled in goes with it, and any others are read again. */
+    fun removePhoto(photo: Photo) {
+        val form = receipt ?: return
+        receipt = form.copy(photos = form.photos - photo)
+        if (form.photos.size > 1) return readAgain {}
+        readJob?.cancel()
+        reading = Reading.IDLE
+        receipt = receipt?.withoutRead(today)
+    }
+
+    private fun readAgain(first: suspend () -> Unit) {
+        readJob?.cancel()
+        reading = Reading.WORKING
+        readJob = viewModelScope.launch {
+            try {
+                first()
+                val all = receipt?.photos ?: return@launch
+                val found = withContext(Dispatchers.Default) { app.photos.read(all, today) { isActive } }
+                receipt = receipt?.filledIn(found, spending.map { it.spending }, today)
+                reading = Reading.IDLE
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Includes running out of memory on small phones. Typing it in still works.
+                reading = Reading.FAILED
+            }
+        }
+    }
+
+    fun saveReceipt() {
+        if (saving) return
+        val form = receipt ?: return
+        val original = spending.firstOrNull { it.spending.id == form.id }?.spending
+        val entry = form.toSpending(original, System.currentTimeMillis()) ?: return
+        val dao = database?.spending() ?: return
+        saving = true
+        viewModelScope.launch {
+            try {
+                dao.save(entry, if (form.keepPhotos) form.photos else emptyList())
+                if (screen == Screen.Receipt) closeReceipt()
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun deleteReceipt(id: Long) {
+        val dao = database?.spending() ?: return
+        viewModelScope.launch {
+            dao.delete(id)
+            if (screen == Screen.Receipt) closeReceipt()
+        }
+    }
+
+    fun closeReceipt() {
+        readJob?.cancel()
+        reading = Reading.IDLE
+        receipt = null
+        back()
+        viewModelScope.launch { tidyPhotos() }
+    }
+
+    /** Deletes photos that no saved receipt or open form is using. */
+    private suspend fun tidyPhotos() {
+        val dao = database?.spending() ?: return
+        if (reading == Reading.WORKING) return
+        val used = dao.photoFiles() + receipt?.photos.orEmpty().map { it.file }
+        withContext(Dispatchers.IO) { app.photos.keepOnly(used.toSet()) }
+    }
+
+    suspend fun loadPhoto(photo: Photo): Bitmap? = withContext(Dispatchers.IO) { app.photos.open(photo) }
+
+    /** Where the phone's camera app should put its picture. */
+    fun newSnap(): File = app.photos.newSnap()
+
+    fun dropSnap() = app.photos.dropSnaps()
 
     fun edit(entry: ItemWithEvents) = startDraft(Draft.from(entry, today, settings.value.region))
 
@@ -230,6 +392,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addPay() {
         draft = null
+        receipt = null
         startPayDraft(blankPay())
     }
 
@@ -307,5 +470,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun change(action: suspend (ItemDao) -> Unit) {
         val dao = database?.items() ?: return
         viewModelScope.launch { action(dao) }
+    }
+
+    private companion object {
+        const val MOST_PHOTOS = 6
     }
 }

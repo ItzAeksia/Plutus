@@ -88,6 +88,8 @@ data class LeftOver(
     val stillToCome: Money,
     /** Sources paid in this period with no amount entered, so not counted. */
     val uncounted: List<String>,
+    /** What's been spent in the period, already taken off. */
+    val spent: Money = Money.ZERO,
     /** Set when it starts from a typed balance rather than from payday. */
     val balanceDate: LocalDate?,
 )
@@ -115,6 +117,7 @@ fun outlook(
     balance: Balance?,
     today: LocalDate,
     region: HolidayRegion,
+    spending: List<Spending> = emptyList(),
 ): Outlook? {
     val main = mainSource(incomes) ?: return null
     val tomorrow = today.plusDays(1)
@@ -132,7 +135,7 @@ fun outlook(
         paidToday = incomes.filter { source -> source.paydays(today, today, region).any { it.isPaid } }.map { it.income.name },
         sources = sources,
         leaving = leaving,
-        leftOver = leftOver(items, incomes, main, balance, today, region),
+        leftOver = leftOver(items, incomes, main, balance, today, region, spending),
     )
 }
 
@@ -143,6 +146,7 @@ private fun leftOver(
     balance: Balance?,
     today: LocalDate,
     region: HolidayRegion,
+    spending: List<Spending>,
 ): LeftOver? {
     val currency = main.income.currency
     val end = main.nextPaid(today.plusDays(1), region)?.date ?: return null
@@ -161,11 +165,14 @@ private fun leftOver(
         val gone = entry.paid.filter { typed != null && it.at <= typed.at }.map { it.nominal }
         entry.payments(from, lastDay, region).filter { it.nominal !in gone }
     }.map { it.amount!! }.sum()
+    // Something bought before a balance was typed has already left the account, so only later ones come off it.
+    val spent = spending.filter { it.currency == currency && it.date in from..lastDay && (typed == null || it.addedAt > typed.at) }.map { Money(it.amount) }.sum()
     return LeftOver(
-        amount = (typed?.let { Money(it.amount) } ?: Money.ZERO) + known.map { it.second }.sum() - bills,
+        amount = (typed?.let { Money(it.amount) } ?: Money.ZERO) + known.map { it.second }.sum() - bills - spent,
         currency = currency,
         until = end,
         stillToCome = known.filter { it.first > today }.map { it.second }.sum(),
+        spent = spent,
         uncounted = pay.filter { it.second.amount == null }.map { it.first }.distinct(),
         balanceDate = typed?.date,
     )

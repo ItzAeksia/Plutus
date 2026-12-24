@@ -10,6 +10,7 @@ import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import io.github.itzaeksia.plutus.Data
 import io.github.itzaeksia.plutus.MainViewModel
 import io.github.itzaeksia.plutus.Screen
@@ -61,6 +63,7 @@ import io.github.itzaeksia.plutus.data.Settings
 import io.github.itzaeksia.plutus.model.Draft
 import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.theme.LocalShades
+import java.io.File
 
 @Composable
 fun PlutusRoot(model: MainViewModel, settings: Settings) {
@@ -79,6 +82,18 @@ fun PlutusRoot(model: MainViewModel, settings: Settings) {
         exact = { if (Build.VERSION.SDK_INT >= 31) openSettings(context, Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))) },
         battery = { openSettings(context, Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) },
     )
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { model.addPhotos(it) }
+    val snapUri = { FileProvider.getUriForFile(context, "${context.packageName}.photos", File(File(context.cacheDir, "snaps"), "receipt.jpg")) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) model.addPhotos(listOf(snapUri())) else model.dropSnap() }
+    val snap = {
+        model.newSnap()
+        try {
+            camera.launch(snapUri())
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, "No camera app found. Choose a photo instead", Toast.LENGTH_LONG).show()
+        }
+    }
+    val choose = { chooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     Box(Modifier.fillMaxSize().background(shades.bg).displayCutoutPadding()) {
         when (model.data) {
             Data.LOADING -> Unit
@@ -89,14 +104,14 @@ fun PlutusRoot(model: MainViewModel, settings: Settings) {
                     targetState = model.screen,
                     transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
                     label = "screen",
-                ) { screen -> Page(screen, model, settings, fixes) { openLink(context, it) } }
+                ) { screen -> Page(screen, model, settings, fixes, snap, choose) { openLink(context, it) } }
             }
         }
     }
 }
 
 @Composable
-private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes: Fixes, onLink: (String) -> Unit) {
+private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes: Fixes, onSnap: () -> Unit, onChoose: () -> Unit, onLink: (String) -> Unit) {
     when (screen) {
         Screen.Home, Screen.Everything -> Tabs(screen, model::showTab, model::add) { space ->
             if (screen == Screen.Home) {
@@ -112,6 +127,9 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
                     onCards = { model.open(Screen.Cards) },
                     offerReminders = !model.health.notifications && !settings.remindersOffered,
                     onReminders = fixes.notifications,
+                    spending = model.spending,
+                    onSpending = { model.open(Screen.SpendingList) },
+                    onReceipt = model::editReceipt,
                     onNoReminders = { model.changeSettings { it.copy(remindersOffered = true) } },
                 )
             } else {
@@ -163,6 +181,25 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
             remindersOk = model.health.notifications,
             onLink = onLink,
         )
+        Screen.Receipt -> model.receipt?.let { draft ->
+            ReceiptScreen(
+                draft, model.receiptChanged, model.reading, model.today,
+                past = remember(model.spending) { model.spending.map { it.spending } },
+                usedPaymentMethods = remember(model.items, model.cards, model.spending) {
+                    (model.cards.map { it.name } + model.spending.map { it.spending.paymentMethod } + model.items.map { it.item.paymentMethod }).filter { it.isNotBlank() }.distinct().take(8)
+                },
+                load = model::loadPhoto,
+                onChange = { model.receipt = it },
+                onSnap = onSnap,
+                onChoose = onChoose,
+                onSave = model::saveReceipt,
+                onDelete = { model.deleteReceipt(draft.id) },
+                onClose = model::closeReceipt,
+                onTab = model::switchAdding,
+                onRemove = model::removePhoto,
+            )
+        }
+        Screen.SpendingList -> SpendingScreen(model.spending, model.today, settings.currency, model::back, model::addReceipt, model::editReceipt)
         Screen.Reminders -> RemindersScreen(settings, model.health, fixes, model::changeSettings, model::back, model::testReminder, model::testAlarm)
         Screen.Cards -> CardsScreen(
             model.cards, model.items, model.today, settings.region, model::back, model::saveCard, model::deleteCard,

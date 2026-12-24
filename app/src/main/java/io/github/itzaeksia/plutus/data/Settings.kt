@@ -28,6 +28,7 @@ data class Settings(
     val remindAt: Int = 9 * 60,
     /** Whether the offer to turn on notifications has been closed. */
     val remindersOffered: Boolean = false,
+    val keepPhotos: Boolean = true,
 ) {
     val remindTime: LocalTime get() = LocalTime.of(remindAt / 60, remindAt % 60)
 
@@ -55,6 +56,7 @@ class SettingsStore(context: Context) {
             .putString("remind", new.remind)
             .putInt("remindAt", new.remindAt)
             .putBoolean("remindersOffered", new.remindersOffered)
+            .putBoolean("keepPhotos", new.keepPhotos)
             .apply()
     }
 
@@ -72,6 +74,7 @@ class SettingsStore(context: Context) {
             remind = prefs.getString("remind", null) ?: base.remind,
             remindAt = prefs.getInt("remindAt", base.remindAt).coerceIn(0, 24 * 60 - 1),
             remindersOffered = prefs.getBoolean("remindersOffered", false),
+            keepPhotos = prefs.getBoolean("keepPhotos", true),
         )
     }
 }

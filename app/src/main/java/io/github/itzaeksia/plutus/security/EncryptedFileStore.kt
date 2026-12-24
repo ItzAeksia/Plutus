@@ -7,7 +7,7 @@ import java.io.InputStream
 import java.util.UUID
 
 /**
- * Stores receipt photos encrypted at rest. Ready for the receipts stage; nothing uses it yet.
+ * Stores receipt photos encrypted at rest.
  *
  * Each file has its own random key, which the caller stores in the encrypted database alongside the
  * document record. Deleting the record (or the database key) makes the file unreadable even if the
@@ -52,6 +52,11 @@ class EncryptedFileStore(
     fun exists(id: String): Boolean = fileFor(id).exists()
 
     fun delete(id: String): Boolean = fileFor(id).delete()
+
+    /** Removes anything not in [keep], such as photos left behind when the app was closed half way through. */
+    fun keepOnly(keep: Set<String>) {
+        directory.listFiles()?.forEach { if (it.name.removeSuffix(".enc") !in keep) it.delete() }
+    }
 
     /** Removes every stored document, including stray temp files. */
     fun deleteAll() {

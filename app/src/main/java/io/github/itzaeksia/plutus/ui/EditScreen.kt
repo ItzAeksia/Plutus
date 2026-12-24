@@ -3,6 +3,7 @@ package io.github.itzaeksia.plutus.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
@@ -37,6 +39,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -135,7 +140,7 @@ fun EditScreen(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Label("Category")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (category in Category.entries) Pill(category.label, category == draft.category, glyph = category.glyph) {
+                    for (category in Category.entries.filter { !it.everyday || it == draft.category }) Pill(category.label, category == draft.category, glyph = category.glyph) {
                         onChange(draft.copy(category = category, categoryChosen = true))
                     }
                 }
@@ -179,10 +184,36 @@ fun EditScreen(
     if (pickingCurrency) PickCurrency(draft.currency, { pickingCurrency = false }) { onChange(draft.copy(currency = it)) }
 }
 
-/** Subscription, bill or income: everything that can be added starts from the same button. */
+/** Everything that can be added starts from the same button. Two by two, so the names fit even in large text. */
 @Composable
 fun AddTabs(chosen: Adding, onTab: (Adding) -> Unit) {
-    Switcher(Adding.entries.map { it to it.label }, chosen, Modifier.fillMaxWidth(), onChoose = onTab)
+    val shades = LocalShades.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (pair in Adding.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (tab in pair) {
+                val on = tab == chosen
+                val front = if (on) shades.onAccent else shades.text
+                Row(
+                    Modifier.weight(1f).heightIn(min = 52.dp).clip(TileShape).background(if (on) shades.main else shades.surface)
+                        .border(1.dp, if (on) shades.main else shades.line, TileShape)
+                        .selectable(on, role = Role.Tab) { onTab(tab) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    GlyphIcon(
+                        when (tab) {
+                            Adding.SUBSCRIPTION -> Glyph.REPEAT
+                            Adding.BILL -> Glyph.NOTE
+                            Adding.INCOME -> Glyph.CALENDAR
+                            Adding.RECEIPT -> Glyph.RECEIPT
+                        },
+                        front, size = 20.dp,
+                    )
+                    Text(tab.label, color = front, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -201,15 +232,17 @@ fun Field(
     keyboard: KeyboardType = KeyboardType.Text,
     capitals: KeyboardCapitalization = KeyboardCapitalization.None,
     lines: Int = 1,
+    /** Something to check, shown in yellow. */
+    warn: String? = null,
 ) {
     val shades = LocalShades.current
-    val below = error ?: hint
+    val below = error ?: warn ?: hint
     OutlinedTextField(
         value = value,
         onValueChange = onValue,
         modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
-        supportingText = if (below != null) ({ Text(below) }) else null,
+        supportingText = if (below != null) ({ Text(below, color = if (error == null && warn != null) shades.warn else Color.Unspecified) }) else null,
         isError = error != null,
         singleLine = lines == 1,
         minLines = lines,
@@ -218,7 +251,7 @@ fun Field(
         keyboardOptions = KeyboardOptions(capitalization = capitals, keyboardType = keyboard, imeAction = if (lines == 1) ImeAction.Next else ImeAction.Default),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = shades.bg, unfocusedContainerColor = shades.bg, errorContainerColor = shades.bg,
-            unfocusedBorderColor = shades.line,
+            unfocusedBorderColor = if (warn != null) shades.warn else shades.line,
         ),
     )
 }

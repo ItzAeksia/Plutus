@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.itzaeksia.plutus"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -32,6 +32,8 @@ android {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
+            // Every phone. The other two kinds are for emulators and make the app much bigger.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
     compileOptions {
@@ -42,6 +44,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // Squeezes the receipt reader in the APK. The phone unpacks it when installing.
+    packaging { jniLibs.useLegacyPackaging = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
     lint { abortOnError = false }
     // Keeps Google's encrypted dependency list out of the APK, as F-Droid asks.
@@ -69,6 +73,9 @@ dependencies {
 
     implementation("androidx.room:room-runtime:2.8.3")
     ksp("androidx.room:room-compiler:2.8.3")
+    // Runs PaddleOCR's networks on the phone.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+
     implementation("net.zetetic:sqlcipher-android:4.12.0")
 
     testImplementation(platform("androidx.compose:compose-bom:2025.12.01"))

@@ -12,7 +12,9 @@ import io.github.itzaeksia.plutus.model.Schedule
 import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.model.Paid
 import io.github.itzaeksia.plutus.model.PayCard
+import io.github.itzaeksia.plutus.model.Photo
 import io.github.itzaeksia.plutus.model.Price
+import io.github.itzaeksia.plutus.model.Spending
 import io.github.itzaeksia.plutus.model.Snooze
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.model.WeekendRule
@@ -144,5 +146,21 @@ class ItemDaoTest {
         assertEquals(listOf(snooze), database.cards().snoozes())
         dao.delete(id)
         database.query("SELECT (SELECT COUNT(*) FROM prices) + (SELECT COUNT(*) FROM paid)", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+    }
+
+    @Test
+    fun `a receipt keeps its photos in order, and they go with it`() = runTest {
+        val spending = database.spending()
+        val bought = Spending(shop = "Tesco", amount = 4083, category = Category.GROCERIES, date = today, addedAt = 5)
+        val photos = listOf(Photo("b", byteArrayOf(1, 2)), Photo("a", byteArrayOf(3)))
+        spending.save(bought, photos)
+        val saved = spending.watchAll().first().single()
+        assertEquals(bought.copy(id = saved.spending.id), saved.spending)
+        assertEquals(listOf("b", "a"), saved.photos.sortedBy { it.place }.map { it.file })
+        assertEquals(listOf<Byte>(1, 2), saved.photos.first { it.file == "b" }.key.toList())
+        spending.save(saved.spending.copy(amount = 1), listOf(photos[1]))
+        assertEquals(listOf("a"), spending.photoFiles())
+        spending.delete(saved.spending.id)
+        assertEquals(emptyList(), spending.photoFiles())
     }
 }

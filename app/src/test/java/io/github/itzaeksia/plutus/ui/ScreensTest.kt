@@ -43,11 +43,15 @@ import io.github.itzaeksia.plutus.model.Kind
 import io.github.itzaeksia.plutus.model.Repeat
 import io.github.itzaeksia.plutus.model.Paid
 import io.github.itzaeksia.plutus.model.PayCard
+import io.github.itzaeksia.plutus.model.Photo
 import io.github.itzaeksia.plutus.model.Price
 import io.github.itzaeksia.plutus.model.RepeatUnit
 import io.github.itzaeksia.plutus.model.Schedule
 import io.github.itzaeksia.plutus.model.ScheduleDraft
 import io.github.itzaeksia.plutus.model.ScheduleType
+import io.github.itzaeksia.plutus.model.Spending
+import io.github.itzaeksia.plutus.model.SpendingDraft
+import io.github.itzaeksia.plutus.model.SpendingWithPhotos
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.model.WeekendRule
 import io.github.itzaeksia.plutus.money.Money
@@ -378,6 +382,72 @@ class ScreensTest {
         compose.onNodeWithText("PureGym").assertDoesNotExist()
         assertEquals(LocalDate.parse("2028-02-29"), cardExpiry("2", "28"))
         for ((month, year) in listOf("13" to "28", "" to "28", "2" to "", "2" to "1999")) assertEquals(null, cardExpiry(month, year))
+    }
+
+    private val bought = listOf(
+        SpendingWithPhotos(Spending(1, "Tesco", 4_083, category = Category.GROCERIES, date = today, addedAt = 1), listOf(Photo("x", ByteArray(1)))),
+        SpendingWithPhotos(Spending(2, "Greggs", 355, category = Category.EATING_OUT, date = LocalDate.parse("2027-01-12"), addedAt = 1)),
+        SpendingWithPhotos(Spending(3, "Sports Direct", 495, category = Category.CLOTHES, date = LocalDate.parse("2026-12-30"), addedAt = 1)),
+    )
+
+    /** A made-up receipt, drawn rather than photographed. */
+    private fun drawing(): Bitmap = Bitmap.createBitmap(500, 900, Bitmap.Config.ARGB_8888).also { bitmap ->
+        val canvas = Canvas(bitmap).apply { drawColor(android.graphics.Color.WHITE) }
+        val ink = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 30f; typeface = android.graphics.Typeface.MONOSPACE; isAntiAlias = true }
+        listOf("CORNER SHOP", "", "Milk          1.20", "Bread         1.05", "Coffee        3.40", "", "TOTAL         5.65", "CARD          5.65", "", "14/01/27 14:32").forEachIndexed { i, line -> canvas.drawText(line, 60f, 110f + i * 60, ink) }
+    }
+
+    @Test
+    fun `a receipt shows the photo beside what was read`() {
+        var draft by mutableStateOf(
+            SpendingDraft(date = today, shop = "Corner Shop", amount = "5.65", category = Category.GROCERIES, photos = listOf(Photo("x", ByteArray(1))), unsure = setOf(SpendingDraft.Part.AMOUNT)),
+        )
+        var saves = 0
+        val picture = drawing()
+        show(Palette.NIGHT) {
+            ReceiptScreen(draft, true, Reading.IDLE, today, bought.map { it.spending }, listOf("Monzo card"), { picture }, { draft = it }, {}, {}, { saves++ }, {}, {}, {})
+        }
+        shoot("receipt")
+        compose.onNodeWithText("Check the total against the photo.").assertIsDisplayed()
+        compose.onNodeWithText("It's right, save it").performClick()
+        assertEquals(1, saves)
+        compose.onNode(hasText("Total") and hasSetTextAction()).performTextInput("0")
+        assertEquals(emptySet(), draft.unsure)
+        compose.onNodeWithText("Save").assertExists()
+    }
+
+    @Test
+    fun `a receipt can be snapped, chosen or typed`() {
+        val pressed = mutableListOf<String>()
+        var draft by mutableStateOf(SpendingDraft(date = today))
+        show(Palette.NIGHT) {
+            ReceiptScreen(draft, false, Reading.IDLE, today, bought.map { it.spending }, emptyList(), { null }, { draft = it }, { pressed += "snap" }, { pressed += "choose" }, {}, {}, {}, { pressed += it.label })
+        }
+        shoot("receipt-new")
+        for (label in listOf("Take a photo", "Choose a photo", "Bill")) compose.onNodeWithText(label).performClick()
+        assertEquals(listOf("snap", "choose", "Bill"), pressed)
+        compose.onNode(hasText("Shop") and hasSetTextAction()).performTextInput("Tesco")
+        compose.onNode(hasText("Total") and hasSetTextAction()).performTextInput("40.83")
+        assertEquals(Category.GROCERIES, draft.category)
+        compose.onNodeWithText("You already have Tesco for this amount on Thu 14 Jan. Is it the same receipt?").assertExists()
+    }
+
+    @Test
+    fun `spending is listed by month and comes off what's left`() {
+        show(Palette.NIGHT) { SpendingScreen(bought, today, "GBP", {}, {}, {}) }
+        shoot("spending")
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+        compose.onNodeWithText("£44.38").assertIsDisplayed()
+        compose.onNodeWithText("December 2026").assertIsDisplayed()
+    }
+
+    @Test
+    fun `home shows left to spend once there's spending`() {
+        show(Palette.NIGHT) { Tabs(Screen.Home, {}, {}) { HomeScreen(sample, pay, null, today, "GBP", england, it, {}, {}, {}, {}, {}, {}, spending = bought) } }
+        shoot("home-spending")
+        compose.onNodeWithText("Left to spend").assertIsDisplayed()
+        // 674.12 less the 44.38 spent since the 8th.
+        compose.onNodeWithText("£629.74").assertIsDisplayed()
     }
 
     @Test

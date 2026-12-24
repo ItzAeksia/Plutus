@@ -25,6 +25,9 @@ import io.github.itzaeksia.plutus.model.Paid
 import io.github.itzaeksia.plutus.model.PayCard
 import io.github.itzaeksia.plutus.model.Price
 import io.github.itzaeksia.plutus.model.Snooze
+import io.github.itzaeksia.plutus.model.Photo
+import io.github.itzaeksia.plutus.model.Spending
+import io.github.itzaeksia.plutus.model.SpendingWithPhotos
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.security.DatabaseKeyStore
 import kotlinx.coroutines.Dispatchers
@@ -203,16 +206,49 @@ abstract class CardDao {
     abstract suspend fun unsnooze(name: String)
 }
 
+@Dao
+abstract class SpendingDao {
+    @Transaction
+    @Query("SELECT * FROM spending ORDER BY date DESC, id DESC")
+    abstract fun watchAll(): Flow<List<SpendingWithPhotos>>
+
+    @Insert
+    abstract suspend fun insert(spending: Spending): Long
+
+    @Update
+    abstract suspend fun update(spending: Spending)
+
+    @Query("DELETE FROM spending WHERE id = :id")
+    abstract suspend fun delete(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(photo: Photo)
+
+    @Query("DELETE FROM photos WHERE spendingId = :id")
+    abstract suspend fun clearPhotos(id: Long)
+
+    @Query("SELECT file FROM photos")
+    abstract suspend fun photoFiles(): List<String>
+
+    @Transaction
+    open suspend fun save(spending: Spending, photos: List<Photo>) {
+        val id = if (spending.id == 0L) insert(spending) else spending.id.also { update(spending) }
+        clearPhotos(id)
+        photos.forEachIndexed { index, photo -> put(photo.copy(spendingId = id, place = index)) }
+    }
+}
+
 @Database(
-    entities = [Item::class, Event::class, Income::class, Change::class, Balance::class, Price::class, Paid::class, PayCard::class, Snooze::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [Item::class, Event::class, Income::class, Change::class, Balance::class, Price::class, Paid::class, PayCard::class, Snooze::class, Spending::class, Photo::class],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Converters::class)
 abstract class PlutusDatabase : RoomDatabase() {
     abstract fun items(): ItemDao
     abstract fun pay(): PayDao
     abstract fun cards(): CardDao
+    abstract fun spending(): SpendingDao
 
     companion object {
         const val NAME = "plutus.db"

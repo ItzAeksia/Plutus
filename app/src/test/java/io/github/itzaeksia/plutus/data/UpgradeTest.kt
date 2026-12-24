@@ -29,7 +29,16 @@ class UpgradeTest {
     fun `data from 0_1_0 comes through unchanged`() = upgrade(1)
 
     @Test
-    fun `data from 0_2_0 comes through unchanged`() = upgrade(2) { old ->
+    fun `data from 0_2_0 comes through unchanged`() = upgrade(2, ::withPay)
+
+    @Test
+    fun `data from 0_3_0 comes through unchanged`() = upgrade(3) { old ->
+        withPay(old)
+        old.execSQL("INSERT INTO prices (id, itemId, start, amount) VALUES (1, 7, 21000, 90000)")
+        old.execSQL("INSERT INTO cards (id, name, expires) VALUES (1, 'Monzo', 21000)")
+    }
+
+    private fun withPay(old: SQLiteDatabase) {
         old.execSQL("INSERT INTO incomes (id, name, amount, currency, isMain, repeatUnit, repeatEvery, anchor, startsOnAnchor) VALUES (4, 'Shop', 150000, 'GBP', 1, 'WEEK', 4, 20845, 0)")
         old.execSQL("INSERT INTO changes (id, incomeId, nominal, date, amount) VALUES (1, 4, 20845, 20844, 0)")
         old.execSQL("INSERT INTO balance (id, amount, currency, date) VALUES (1, -500, 'GBP', 20850)")
@@ -75,6 +84,9 @@ class UpgradeTest {
             assertEquals(listOf<Long?>(0), incomes.single().changes.map { it.amount })
             assertEquals(-500, database.pay().watchBalance().first()?.amount)
         }
+        assertEquals(if (version == 3) listOf(90_000L) else emptyList(), entry.prices.map { it.amount })
+        assertEquals(if (version == 3) 1 else 0, database.cards().watchAll().first().size)
+        assertEquals(emptyList(), database.spending().watchAll().first())
         database.close()
     }
 }

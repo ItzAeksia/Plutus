@@ -53,7 +53,9 @@ import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.LeftOver
 import io.github.itzaeksia.plutus.model.Outlook
+import io.github.itzaeksia.plutus.model.SpendingWithPhotos
 import io.github.itzaeksia.plutus.model.mainSource
+import io.github.itzaeksia.plutus.model.spentIn
 import io.github.itzaeksia.plutus.model.outlook
 import io.github.itzaeksia.plutus.model.totals
 import io.github.itzaeksia.plutus.money.Currencies
@@ -61,6 +63,7 @@ import io.github.itzaeksia.plutus.money.Money
 import io.github.itzaeksia.plutus.model.short
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -84,10 +87,13 @@ fun HomeScreen(
     offerReminders: Boolean = false,
     onReminders: () -> Unit = {},
     onNoReminders: () -> Unit = {},
+    spending: List<SpendingWithPhotos> = emptyList(),
+    onSpending: () -> Unit = {},
+    onReceipt: (SpendingWithPhotos) -> Unit = {},
 ) {
     val shades = LocalShades.current
     val all = remember(items, today, mainCurrency, region) { totals(items, today, mainCurrency, region) }
-    val payday = remember(items, incomes, balance, today, region) { outlook(items, incomes, balance, today, region) }
+    val payday = remember(items, incomes, balance, today, region, spending) { outlook(items, incomes, balance, today, region, spending.map { it.spending }) }
     val upcoming = remember(items, today, region) {
         items.mapNotNull { entry -> entry.nextPayment(today, region)?.let { it.date to entry } }.sortedBy { it.first }.take(5)
     }
@@ -105,7 +111,7 @@ fun HomeScreen(
                 RoundButton(Glyph.SETTINGS, "Settings", onClick = onSettings)
             }
         }
-        if (items.isEmpty()) {
+        if (items.isEmpty() && spending.isEmpty()) {
             item {
                 EmptyScreen(
                     "See what's going out",
@@ -116,7 +122,7 @@ fun HomeScreen(
             }
             return@LazyColumn
         }
-        if (all.isEmpty()) {
+        if (all.isEmpty() && spending.isEmpty()) {
             item { EmptyScreen("Nothing going out", "Everything you've added is paused or cancelled.", "Add another", onAdd) }
             return@LazyColumn
         }
@@ -142,6 +148,24 @@ fun HomeScreen(
             items(upcoming, key = { "next " + it.second.item.id }) { (_, entry) ->
                 ItemRow(entry, today, region, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onOpen(entry.item.id) }
             }
+        }
+        if (spending.isNotEmpty()) {
+            item {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SectionTitle("Spending")
+                        val sums = spentIn(YearMonth.from(today), spending.map { it.spending }, mainCurrency)
+                        Text(
+                            (if (sums.isEmpty()) "Nothing" else sums.joinToString(" + ") { (currency, sum) -> Currencies.format(sum, currency) }) + " this month",
+                            color = shades.muted, style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Box(Modifier.clip(CircleShape).clickable(onClick = onSpending).padding(horizontal = 12.dp, vertical = 14.dp)) {
+                        Text("All spending", color = shades.link, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+            items(spending.take(3), key = { "spent ${it.spending.id}" }) { entry -> SpendingRow(entry, today, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onReceipt(entry) } }
         }
         if (all.any { it.activeCount > 0 }) {
             item {
@@ -246,10 +270,15 @@ private fun PaydayCard(outlook: Outlook, currency: String, today: LocalDate, onP
 private fun LeftRow(left: LeftOver, today: LocalDate, onClick: () -> Unit) {
     fun money(amount: Money) = Currencies.format(amount, left.currency)
     val soft = Color.White.copy(alpha = 0.94f)
-    val label = if (left.amount.isNegative) "Short after bills" else "Left after bills"
+    val label = when {
+        left.amount.isNegative -> "Short"
+        left.spent.isPositive -> "Left to spend"
+        else -> "Left after bills"
+    }
     val notes = listOfNotNull(
         "Until ${left.until.short(today)}",
         left.balanceDate?.let { "from your balance on ${it.short(today)}" },
+        "after bills and ${money(left.spent)} spent".takeIf { left.spent.isPositive },
         "counting ${money(left.stillToCome)} still to come in".takeIf { left.stillToCome.isPositive },
         "not counting ${left.uncounted.joinToString(" or ")}, which has no amount".takeIf { left.uncounted.isNotEmpty() },
     ).joinToString(", ")

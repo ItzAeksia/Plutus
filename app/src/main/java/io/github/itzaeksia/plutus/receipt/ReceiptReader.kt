@@ -20,6 +20,8 @@ data class Snippet(
     val height: Float,
     /** How sure the text reader was, from 0 to 1. */
     val confidence: Float,
+    /** How crisp its edges are. Blurry photos come out under 0.18. */
+    val crisp: Float = 1f,
 ) {
     val centreY: Float get() = (leftY + rightY) / 2
 }
@@ -27,18 +29,28 @@ data class Snippet(
 /** Something read from a receipt. When it isn't [sure], the person is asked to look, never left to notice. */
 data class Read<T>(val value: T, val sure: Boolean)
 
-data class ReceiptReading(val shop: Read<String>?, val date: Read<LocalDate>?, val total: Read<Money>?)
+data class ReceiptReading(
+    val shop: Read<String>?,
+    val date: Read<LocalDate>?,
+    val total: Read<Money>?,
+    /** False when the photo was hard to read all over, so another photo is worth taking. */
+    val clear: Boolean,
+)
 
 /** Picks the shop, date and total out of a receipt's text. Rules only, so the same photo always gives the same answer. */
 object ReceiptReader {
     fun read(snippets: List<Snippet>, today: LocalDate): ReceiptReading {
         val page = Page(snippets.filter { it.text.isNotBlank() })
-        return ReceiptReading(shop(page), date(page, today), total(page))
+        val clear = page.all.sumOf { it.text.length } >= 20 && page.all.map { it.crisp }.sorted()[page.all.size / 2] >= 0.18f
+        // On a blurry photo a wrong letter can look as certain as a right one, so nothing is.
+        fun <T> Read<T>?.checked() = this?.copy(sure = sure && clear)
+        return ReceiptReading(shop(page).checked(), date(page, today).checked(), total(page).checked(), clear)
     }
 
     /** Text with its neighbours on the same line worked out. */
     private class Page(val all: List<Snippet>) {
-        private val slopes = all.filter { it.right - it.left > it.height * 4 }
+        /** Long lines show the tilt best. A short receipt may only have shorter ones. */
+        private val slopes = listOf(4f, 2f).map { times -> all.filter { it.right - it.left > it.height * times } }.firstOrNull { it.isNotEmpty() }.orEmpty()
         val top = all.minOfOrNull { it.centreY } ?: 0f
         val length = max(0.01f, (all.maxOfOrNull { it.centreY } ?: 0f) - top)
 
@@ -240,7 +252,7 @@ object ReceiptReader {
     private val GENERIC = listOf(
         "merchant", "customer", "copy", "receipt", "duplicate", "welcome", "thank", "thanks", "table", "server", "sale", "eat", "take", "away", "vat", "tax", "tel",
         "telephone", "phone", "email", "www", "http", "delivery", "street", "road", "lane", "avenue", "square", "london", "ltd.", "please", "chance", "cardholder",
-        "store", "till", "invoice", "order", "bill", "any", "questions", "date", "time", "est", "manager", "save", "money", "low", "prices", "live", "well",
+        "store", "till", "invoice", "order", "bill", "any", "questions", "date", "time", "est", "manager", "save", "money", "statement", "points", "clubcard", "cashier", "low", "prices", "live", "well",
     )
     private val COMPANY = setOf("ltd", "limited", "plc", "llp", "restaurant", "cafe", "wines", "stores", "kitchen", "bar", "pub", "grill", "shop", "hotel", "bakery")
     private val POSTCODE = Regex("""\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b""")
@@ -265,7 +277,7 @@ object ReceiptReader {
             val text = snippet.text.trim(' ', '*', '-', '.', ',', ':')
             val words = words(text)
             val letters = text.count { it.isLetter() }
-            if (letters < 3 || letters < text.length * 0.6 || snippet.text.contains('@') || POSTCODE.containsMatchIn(text) || MONEY.containsMatchIn(text)) return@mapNotNull null
+            if (letters < 3 || letters < text.length * 0.6 || snippet.text.any { it == '@' || it == ':' } || POSTCODE.containsMatchIn(text) || MONEY.containsMatchIn(text)) return@mapNotNull null
             if (words.all { it in COMPANY }) return@mapNotNull null
             if (words.any { it in GENERIC } && words.none { it in COMPANY }) return@mapNotNull null
             val name = squash(words.filter { it !in setOf("ltd", "limited", "plc", "the") }.joinToString(""))

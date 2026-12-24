@@ -179,10 +179,10 @@ fun ScheduleEditor(
 }
 
 @Composable
-fun DateRow(date: LocalDate, today: LocalDate, onClick: () -> Unit) {
+fun DateRow(date: LocalDate, today: LocalDate, warn: Boolean = false, onClick: () -> Unit) {
     val shades = LocalShades.current
     Row(
-        Modifier.fillMaxWidth().clip(TileShape).border(1.dp, shades.line, TileShape).background(shades.surface)
+        Modifier.fillMaxWidth().clip(TileShape).border(if (warn) 2.dp else 1.dp, if (warn) shades.warn else shades.line, TileShape).background(shades.surface)
             .clickable(onClickLabel = "Change the date", onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

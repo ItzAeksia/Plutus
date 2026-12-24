@@ -87,6 +87,8 @@ fun SettingsScreen(
             SettingRow("Cards", "See what stops when one runs out", onClick = onCards)
             SettingRow("Main currency", "Shown first, and used for anything new", settings.currency) { pickingCurrency = true }
 
+            SwitchRow("Keep receipt photos", "Encrypted on this phone. You can choose for each receipt too.", settings.keepPhotos) { on -> onChange { it.copy(keepPhotos = on) } }
+
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionTitle("Bank holidays")
                 Switcher(HolidayRegion.entries.map { it to it.label }, settings.region, Modifier.fillMaxWidth()) { region -> onChange { it.copy(region = region) } }

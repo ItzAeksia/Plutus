@@ -15,7 +15,8 @@ enum class Kind(val label: String) { SUBSCRIPTION("Subscription"), BILL("Bill") 
 
 enum class Status(val label: String) { ACTIVE("Active"), PAUSED("Paused"), CANCELLED("Cancelled") }
 
-enum class Category(val label: String) {
+/** [everyday] ones are for receipts and one-off spending, so bills don't offer them. */
+enum class Category(val label: String, val everyday: Boolean = false) {
     HOUSING("Rent & mortgage"),
     COUNCIL_TAX("Council tax"),
     ENERGY("Energy"),
@@ -33,6 +34,11 @@ enum class Category(val label: String) {
     LOANS("Loans & credit"),
     PETS_FAMILY("Family & pets"),
     CHARITY("Charity"),
+    GROCERIES("Groceries", everyday = true),
+    EATING_OUT("Eating out", everyday = true),
+    CLOTHES("Clothes & beauty", everyday = true),
+    HOME("Home & garden", everyday = true),
+    FUN("Fun & hobbies", everyday = true),
     OTHER("Other"),
 }
 

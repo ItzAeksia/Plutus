@@ -1,6 +1,6 @@
 # Plutus
 
-A subscription and bill tracker for Android. It shows what's leaving before you're next paid and what's going out each month, and never asks for a bank login. No ads, no accounts, no internet access.
+A subscription, bill and spending tracker for Android. It shows what's leaving before you're next paid and what's going out each month, and never asks for a bank login. No ads, no accounts, no internet access.
 
 | Before payday | Contract dates | Themes |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 > Get the APK from [Releases](https://github.com/ItzAeksia/Plutus/releases).
 >
-> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals, paydays and reminders. Receipts come next.
+> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals, paydays, reminders and receipts. Shared costs and savings come next.
 
 ## What it does now
 
@@ -40,6 +40,15 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - The home screen lists trials, contracts and cards with a date coming up
 - Checks whether your phone might hold reminders back, and has a test button
 
+**Receipts and spending**
+
+- Snap a receipt, choose a photo, or share one from another app. It's read on your phone
+- The shop, date and total appear below the photo for you to check, with anything uncertain in yellow. Nothing saves until you say so
+- Long receipts can be several photos, and you can type something in with no receipt at all
+- Suggests the category you used for that shop last time, and warns if you seem to have added the same receipt already
+- Spending is listed by month and comes off what's left before payday
+- Photos are kept encrypted, or deleted once saved if you prefer
+
 **Dates, for bills and pay alike**
 
 - Weekly, fortnightly, every 4 weeks, monthly, quarterly, yearly, or any number of weeks, months or years
@@ -65,6 +74,8 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 - Plutus doesn't have Android's internet permission, so it can't send your data anywhere. You can check this in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml). Links you add open in your browser.
 - Your entries are kept in an encrypted database (SQLCipher). Its key is locked by your phone's own key store and can't leave the phone.
+- Receipt photos are shrunk, stripped of where and when they were taken, and encrypted. The original stays wherever you chose it from.
+- Your phone's own camera app takes the picture, so Plutus doesn't ask for the camera.
 - It asks to show notifications, to set reminders again after a restart, and, for the free trial alarm, to use exact alarms. Names and amounts stay off the lock screen if your phone hides sensitive notifications.
 - Nothing goes to cloud backup, and nothing is copied when you switch phones.
 
@@ -76,15 +87,17 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - Some phones, Samsung included, put apps to sleep if you don't open them often. **Settings > Reminders** says if yours might, and how to stop it.
 - 30 days is a common length for upgrades and notice, but it varies, so check your contract.
 - Something due on payday itself isn't counted as leaving before it.
-- "Left after bills" only knows about the bills you've added, not food shopping or other spending. That comes with receipts.
+- "Left after bills" becomes "Left to spend" once you add spending. It only knows about what you've added.
+- **Check every receipt.** Creased, faded or blurry ones can be misread. It only looks for the shop, date and total, not each item.
+- If you type in your balance, only spending you add afterwards comes off it.
+- The download is about 54 MB, mostly the receipt reader. That's the price of reading them without the internet.
 - Bank holidays are built in up to the end of 2028. After that, only weekends count until you update.
 - A year counts as 52 weeks or 12 months, less any months you skip.
 
 ## Coming next
 
-1. Receipts read from a photo on the phone, and one-off spending
-2. Shared costs, money saved, and "what if I cancelled these?"
-3. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
+1. Shared costs, refunds, splitting a receipt, money saved, and "what if I cancelled these?"
+2. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
 
 ## Build it yourself
 
@@ -102,5 +115,7 @@ On GitHub, the **Build** workflow only runs when it's started by hand. Publishin
 ## Credits and licence
 
 Made by [ItzAeksia](https://github.com/ItzAeksia). Free software under the [GNU GPL, version 3 or later](LICENSE).
+
+Receipts are read by [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache 2.0), run with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 
 Fonts: Bricolage Grotesque, Literata, Atkinson Hyperlegible and JetBrains Mono, under their own open licences in [`licences`](licences). Bank holiday dates are from [GOV.UK](https://www.gov.uk/bank-holidays).
