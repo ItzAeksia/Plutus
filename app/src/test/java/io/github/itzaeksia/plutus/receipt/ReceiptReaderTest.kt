@@ -117,6 +117,24 @@ class ReceiptReaderTest {
     }
 
     @Test
+    fun `a town printed twice isn't the shop`() {
+        val found = read("Parcel Counter Ltd.", "Your Receipt", "West Croydon", "25 London Road", "Croydon", "Surrey", "CRO 2RE", "Total | 11.35").shop
+        assertEquals("Parcel Counter", found?.value)
+        assertFalse(found!!.sure)
+        // The same with the postcode half missing.
+        assertNotEquals(true, read("ers", "2402-WEST CROYDON", "145-147 North End E", "Croydon", "CRO 1T", "Total | 0.49").shop?.sure)
+    }
+
+    @Test
+    fun `a missed logo is made up for by the small print`() {
+        val top = arrayOf("HEALTH HOME BEAUTY", "2402-WEST CROYDON", "145-147 North End E", "Croydon", "CRO 1TN", "Water | 0.49", "Total | 0.49", "Card | 0.49")
+        for (line in listOf("THANK YOU FOR SHOPPING AT SAVERS", "SAVERS HEALTH AND BEAUTY LIMITED", "WWW.SAVERS.CO.UK")) {
+            assertEquals(Read("Savers", true), read(*top, line).shop, line)
+        }
+        assertNotEquals("Savers", read(*top, "Savers get more points").shop?.value)
+    }
+
+    @Test
     fun `a known name is forgiven one wrong letter but not mixed up with another`() {
         assertEquals("Waitrose", read("#Waltrose").shop?.value)
         assertEquals("Asda", read("ASDA STORES LTD", "Any Street").shop?.value)

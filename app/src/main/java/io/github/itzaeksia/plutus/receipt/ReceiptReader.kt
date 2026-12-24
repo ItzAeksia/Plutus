@@ -255,8 +255,10 @@ object ReceiptReader {
         "store", "till", "invoice", "order", "bill", "any", "questions", "date", "time", "est", "manager", "save", "money", "statement", "points", "clubcard", "cashier", "low", "prices", "live", "well",
     )
     private val COMPANY = setOf("ltd", "limited", "plc", "llp", "restaurant", "cafe", "wines", "stores", "kitchen", "bar", "pub", "grill", "shop", "hotel", "bakery")
-    private val POSTCODE = Regex("""\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b""")
-    private val SITE = Regex("""(?:www[.,\s]*|@)([A-Za-z0-9\-]{3,})\s?[.,]""")
+    /** A nought is often read as an O, as in "CRO 2RE". */
+    private val POSTCODE = Regex("""\b[A-Z]{1,2}[\dO][A-Z\d]?\s?\d[A-Z]{2}\b""")
+    private val STREET = setOf("road", "rd", "street", "st", "lane", "avenue", "ave", "square", "end", "way", "parade", "place", "row", "hill", "drive", "broadway")
+    private val SITE = Regex("""(?:www[.,\s]*|@)([A-Za-z0-9\-]{3,})\s?[.,]""", RegexOption.IGNORE_CASE)
 
     private fun shop(page: Page): Read<String>? {
         if (page.all.isEmpty()) return null
@@ -271,9 +273,18 @@ object ReceiptReader {
             if (hits.isNotEmpty()) return Read(known, hits.any { it.confidence >= 0.8f })
         }
         val sites = page.all.mapNotNull { SITE.find(it.text)?.groupValues?.get(1)?.let(::squash) }
+        // A cut-off or creased logo. The small print at the bottom often names the shop too.
+        for (known in Shops.names) {
+            val name = squash(known)
+            if (name.length < 4) continue
+            if (name in sites) return Read(known, true)
+            val line = page.all.firstOrNull { namesCompany(words(it.text), name) }
+            if (line != null) return Read(known, line.confidence >= 0.9f)
+        }
         val biggest = upper.maxOfOrNull { it.height } ?: return null
         class Named(val text: String, val points: Float, val backed: Boolean, val confidence: Float)
-        val best = upper.mapNotNull { snippet ->
+        val address = address(upper)
+        val best = (upper - address).mapNotNull { snippet ->
             val text = snippet.text.trim(' ', '*', '-', '.', ',', ':')
             val words = words(text)
             val letters = text.count { it.isLetter() }
@@ -282,13 +293,30 @@ object ReceiptReader {
             if (words.any { it in GENERIC } && words.none { it in COMPANY }) return@mapNotNull null
             val name = squash(words.filter { it !in setOf("ltd", "limited", "plc", "the") }.joinToString(""))
             val backed = sites.any { it.length >= 4 && (it.contains(name) || name.contains(it) || alike(it, name)) } ||
-                name.length >= 5 && upper.any { it !== snippet && squash(it.text).contains(name) }
+                name.length >= 5 && upper.any { it !== snippet && it !in address && squash(it.text).startsWith(name) && words(it.text).none { word -> word in STREET } }
             // A logo split over lines, such as "Photo" above "Photobook Cafe", is worse than the full name below it.
             val part = upper.any { other -> other !== snippet && words(other.text).any { it in COMPANY } && squash(other.text).length > name.length + 2 && nearlyIn(name, squash(other.text)) }
             val down = (snippet.centreY - page.top) / page.length
             Named(text, 3 * snippet.height / biggest - 5 * down + (if (backed && !part) 1.5f else 0f) - (if (part && words.none { it in COMPANY }) 2.5f else 0f) + (if (words.any { it in COMPANY }) 0.8f else 0f) + (snippet.confidence - 0.9f) * 2, backed, snippet.confidence)
         }.maxByOrNull { it.points } ?: return null
         return Read(tidy(best.text), best.backed && best.confidence >= 0.9f)
+    }
+
+    /** "SAVERS HEALTH AND BEAUTY LIMITED" or "THANK YOU FOR SHOPPING AT SAVERS". */
+    private fun namesCompany(line: List<String>, name: String): Boolean {
+        fun startsAt(i: Int) = (i + 1..line.size).any { line.subList(i, it).joinToString("") == name }
+        val thanks = line.indexOf("shopping")
+        return startsAt(0) && line.any { it == "ltd" || it == "limited" || it == "plc" } ||
+            thanks >= 0 && line.getOrNull(thanks + 1) in setOf("at", "with") && startsAt(thanks + 2)
+    }
+
+    /** From the street down to the postcode. Towns are often printed twice, which mustn't pass for a shop's name. */
+    private fun address(lines: List<Snippet>): Set<Snippet> {
+        val down = lines.sortedBy { it.centreY }
+        val postcode = down.indexOfFirst { POSTCODE.containsMatchIn(it.text) }
+        if (postcode < 0) return emptySet()
+        val street = (maxOf(0, postcode - 5) until postcode).firstOrNull { i -> down[i].text.first().isDigit() && words(down[i].text).any { it in STREET } } ?: return emptySet()
+        return down.subList(street, postcode + 1).toSet()
     }
 
     /** "WESTMINSTER KITCHEN LTD" to "Westminster Kitchen". Mixed capitals are left as the shop writes them. */

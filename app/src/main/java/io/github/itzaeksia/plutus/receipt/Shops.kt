@@ -16,7 +16,7 @@ object Shops {
         Category.TRANSPORT to "Halfords",
         Category.PETS_FAMILY to "Pets at Home|Smyths Toys",
         Category.FUN to "Decathlon|Waterstones|Card Factory",
-        Category.SHOPPING to "Argos|Currys|Harrods|John Lewis|Ryman|WHSmith",
+        Category.SHOPPING to "Argos|Currys|Harrods|John Lewis|Ryman|Post Office|WHSmith",
     )
     private val categories: Map<String, Category> =
         byCategory.flatMap { (category, names) -> names.split('|').map { it to category } }.toMap()

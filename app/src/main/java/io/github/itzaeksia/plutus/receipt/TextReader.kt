@@ -84,17 +84,24 @@ class TextReader(files: ReaderFiles) : AutoCloseable {
     /** Reads the photo, turning it if it's sideways or upside down. [stillWanted] lets a long read be given up. */
     fun read(picture: Picture, stillWanted: () -> Boolean = { true }): List<Snippet> {
         var upright = picture
-        var boxes = findLines(upright)
+        var boxes = findLines(picture)
         if (boxes.count { it.height > it.width * 1.5f } > boxes.size * 0.6 && boxes.size >= 4) {
+            // Sideways lines are found, but badly, so they're looked for again.
             upright = picture.turned(1)
             boxes = findLines(upright)
         }
-        val first = readAll(upright, boxes, stillWanted)
-        if (first.size < 3 || first.trust() > 0.75) return first
-        val flipped = upright.turned(2)
-        val second = readAll(flipped, findLines(flipped), stillWanted)
-        return if (second.trust() > first.trust()) second else first
+        // A few long lines are enough to tell which way up it is.
+        val trust = readAll(upright, boxes.longest(), stillWanted).trust()
+        if (trust <= 0.75) {
+            val flipped = upright.turned(2)
+            // Finding lines is the slow part, and upside down they're in the same places.
+            val turned = boxes.map { Tilted(upright.width - 1 - it.x, upright.height - 1 - it.y, it.width, it.height, it.cos, it.sin) }
+            if (readAll(flipped, turned.longest(), stillWanted).trust() > trust) return readAll(flipped, turned, stillWanted)
+        }
+        return readAll(upright, boxes, stillWanted)
     }
+
+    private fun List<Tilted>.longest() = sortedByDescending { it.width }.take(8)
 
     private fun List<Snippet>.trust() = if (isEmpty()) 0.0 else sumOf { (it.confidence * it.text.length).toDouble() } / sumOf { it.text.length }
 
