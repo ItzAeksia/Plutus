@@ -32,6 +32,9 @@ object Payees {
     )
     private val AFTER = Regex("""(,|\s)\s*(REF(ERENCE)?\b|MANDATE\b|ON \d|VIA\b|CD \d|FCC\b|BCC\b|RATE\b|CARD ENDING\b|INTERNET\b).*$""")
 
+    /** Some banks, HSBC among them, put how it was paid after the name instead. */
+    private val CODE = Regex("""\s(DD|D/D|SO|S/O|STO|VIS|BP|OBP|BBP|CR|DR|DEB|BGC|TFR|FPO|CPM|CPT)$""")
+
     /** These take payments for other shops, so the name comes after the star. */
     private val COLLECTORS = setOf("PAYPAL", "PP", "GOOGLE", "SQ", "SP", "SUMUP", "ZETTLE", "IZ", "CRV", "WLY", "DD", "STRIPE")
     private val NOISE = setOf("LTD", "LIMITED", "PLC", "UK", "GB", "GBR", "GBP", "LONDON", "CO", "COM", "WWW", "HTTPS", "INC", "BV", "SA", "AB", "THE", "PAYMENT", "PAYMENTS", "BILL", "HELP", "LUX", "LU", "IE", "IRL", "NL", "SE")
@@ -52,6 +55,7 @@ object Payees {
         // More than one can be stacked up, such as "DD DIRECT DEBIT PAYMENT TO".
         repeat(3) { rest = rest.replace(BEFORE, "").trim() }
         rest = rest.replace(AFTER, "").trim()
+        repeat(2) { rest = rest.replace(CODE, "").trim() }
         val star = rest.indexOf('*')
         if (star > 0) {
             val first = rest.substring(0, star).trim()

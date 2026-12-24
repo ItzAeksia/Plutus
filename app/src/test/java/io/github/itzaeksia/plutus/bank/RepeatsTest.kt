@@ -35,7 +35,7 @@ class RepeatsTest {
             "DIRECT DEBIT PAYMENT TO NETFLIX.COM REF 1234, MANDATE NO 0012" to "Netflix", "CARD PAYMENT TO SPOTIFY UK ON 04-01-2027" to "Spotify", "PAYPAL *DISNEYPLUS" to "Disney+",
             "AMZNPrime*AB12CD34E amzn.co.uk/pm" to "Amazon Prime", "GOOGLE *YouTubePremium" to "YouTube Premium", "H3G" to "Three", "EE LIMITED Q0123456789" to "EE", "DVLA-AB12CDE" to "Vehicle tax",
             "TV LICENCE MBP" to "TV Licence", "LB CROYDON CTAX" to "Council tax", "THAMES WATER 9001234567" to "Thames Water", "PUREGYM LTD 0344 477 0005" to "PureGym", "))) TESCO STORES 3066" to "Tesco Stores",
-            "THREE COOKS CAFE BATH" to "Three Cooks Cafe", "O2 RETAIL" to "O2", "SumUp *Corner Coffee" to "Corner Coffee", "STANDING ORDER TO J SMITH" to "J Smith",
+            "THREE COOKS CAFE BATH" to "Three Cooks Cafe", "O2 RETAIL" to "O2", "SumUp *Corner Coffee" to "Corner Coffee", "STANDING ORDER TO J SMITH" to "J Smith", "J SMITH SO" to "J Smith", "CORNER COFFEE CROYDON VIS" to "Corner Coffee Croydon", "BP" to "Bp",
         )
         for ((text, name) in names) assertEquals(name, Payees.of(text).name, text)
     }

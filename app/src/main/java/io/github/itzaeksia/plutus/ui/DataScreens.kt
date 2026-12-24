@@ -170,7 +170,8 @@ fun BankScreen(
         val found = look.findings.found
         LazyColumn(Modifier.weight(1f)) {
             item { HowRead(look, today, fixing, { fixing = !fixing }, onColumns) }
-            item {
+            // With nothing read, there's nothing to say about it yet.
+            if (look.lines.isNotEmpty()) item {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SectionTitle(if (found.isEmpty()) "Nothing new that repeats" else if (found.size == 1) "1 payment that repeats" else "${found.size} payments that repeat")
                     if (found.isNotEmpty()) Text("Tick the ones to add. You can change them afterwards.", color = shades.muted, style = MaterialTheme.typography.bodyMedium)
