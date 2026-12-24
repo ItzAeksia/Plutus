@@ -10,7 +10,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 > Get the APK from [Releases](https://github.com/ItzAeksia/Plutus/releases).
 >
-> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals, paydays, reminders and receipts. Shared costs and savings come next.
+> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals, paydays, reminders, receipts, shared costs and savings. A bank CSV reader, a calendar and backup come next.
 
 ## What it does now
 
@@ -19,6 +19,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - Name, amount, currency, category, payment method, notes and a link to where you cancel
 - Suggests common UK services as you type. Names only, because prices go out of date
 - Pause, cancel, restart or archive anything, with its history kept
+- **Share a bill,** equally or by your own amount. Totals count your share, and "leaving before payday" counts what really leaves your account
 - Filter the list, and sort it by next date, cost or name
 
 **Paydays**
@@ -46,8 +47,18 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - The shop, date and total appear below the photo for you to check, with anything uncertain in yellow. Nothing saves until you say so
 - Long receipts can be several photos, and you can type something in with no receipt at all
 - Suggests the category you used for that shop last time, and warns if you seem to have added the same receipt already
-- Spending is listed by month and comes off what's left before payday
+- **Refunds,** for all or part of a receipt, counted on the day the money comes back
+- Split a receipt across categories
+- Return-by and warranty dates, with reminders
+- Turn a receipt into a bill that repeats
+- See this pay period beside the same number of days into the last one
+- Spending is listed by month, with where it went, and comes off what's left before payday
 - Photos are kept encrypted, or deleted once saved if you prefer
+
+**Savings**
+
+- Tick some subscriptions and bills to see what cancelling them would save, before payday, a month and a year. Nothing is cancelled
+- What you've saved so far by cancelling
 
 **Dates, for bills and pay alike**
 
@@ -88,6 +99,8 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - 30 days is a common length for upgrades and notice, but it varies, so check your contract.
 - Something due on payday itself isn't counted as leaving before it.
 - "Left after bills" becomes "Left to spend" once you add spending. It only knows about what you've added.
+- "Saved by cancelling" stops counting a year after each thing was cancelled, so it doesn't grow forever.
+- Plutus doesn't keep track of who has paid you back for a shared bill.
 - **Check every receipt.** Creased, faded or blurry ones can be misread. It only looks for the shop, date and total, not each item.
 - If you type in your balance, only spending you add afterwards comes off it.
 - The download is about 54 MB, mostly the receipt reader. That's the price of reading them without the internet.
@@ -96,8 +109,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 ## Coming next
 
-1. Shared costs, refunds, splitting a receipt, money saved, and "what if I cancelled these?"
-2. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
+1. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
 
 ## Build it yourself
 

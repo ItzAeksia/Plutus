@@ -28,6 +28,7 @@ import io.github.itzaeksia.plutus.model.Snooze
 import io.github.itzaeksia.plutus.model.Photo
 import io.github.itzaeksia.plutus.model.Spending
 import io.github.itzaeksia.plutus.model.SpendingWithPhotos
+import io.github.itzaeksia.plutus.model.Split
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.security.DatabaseKeyStore
 import kotlinx.coroutines.Dispatchers
@@ -227,21 +228,29 @@ abstract class SpendingDao {
     @Query("DELETE FROM photos WHERE spendingId = :id")
     abstract suspend fun clearPhotos(id: Long)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(split: Split)
+
+    @Query("DELETE FROM splits WHERE spendingId = :id")
+    abstract suspend fun clearSplits(id: Long)
+
     @Query("SELECT file FROM photos")
     abstract suspend fun photoFiles(): List<String>
 
     @Transaction
-    open suspend fun save(spending: Spending, photos: List<Photo>) {
+    open suspend fun save(spending: Spending, photos: List<Photo>, splits: List<Split> = emptyList()) {
         val id = if (spending.id == 0L) insert(spending) else spending.id.also { update(spending) }
         clearPhotos(id)
         photos.forEachIndexed { index, photo -> put(photo.copy(spendingId = id, place = index)) }
+        clearSplits(id)
+        splits.forEach { put(it.copy(spendingId = id)) }
     }
 }
 
 @Database(
-    entities = [Item::class, Event::class, Income::class, Change::class, Balance::class, Price::class, Paid::class, PayCard::class, Snooze::class, Spending::class, Photo::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    entities = [Item::class, Event::class, Income::class, Change::class, Balance::class, Price::class, Paid::class, PayCard::class, Snooze::class, Spending::class, Photo::class, Split::class],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 @TypeConverters(Converters::class)
 abstract class PlutusDatabase : RoomDatabase() {

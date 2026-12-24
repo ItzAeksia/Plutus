@@ -37,11 +37,11 @@ import io.github.itzaeksia.plutus.model.HolidayRegion
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Payment
 import io.github.itzaeksia.plutus.model.Price
-import io.github.itzaeksia.plutus.model.away
 import io.github.itzaeksia.plutus.model.Status
+import io.github.itzaeksia.plutus.model.away
+import io.github.itzaeksia.plutus.model.short
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
-import io.github.itzaeksia.plutus.model.short
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
 
@@ -89,10 +89,14 @@ fun DetailScreen(
             Card {
                 val now = entry.priceOn(today)
                 Text(Currencies.format(now, item.currency), color = shades.text, style = MaterialTheme.typography.displayMedium)
+                if (item.isShared) Text(
+                    "Your share is ${Currencies.format(item.myShare(now), item.currency)}. " + if (item.paysAll) "You pay it all and get the rest back." else "That's all you pay.",
+                    color = shades.main, style = MaterialTheme.typography.titleSmall,
+                )
                 Text(item.schedule.label, color = shades.muted, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    (if (entry.yearly(today) == now * 12) "" else "${Currencies.format(entry.monthly(today), item.currency)} a month on average, ") +
-                        "${Currencies.format(entry.yearly(today), item.currency)} a year",
+                    (if (entry.yearly(today) == item.myShare(now) * 12) "" else "${Currencies.format(entry.monthly(today), item.currency)} a month on average, ") +
+                        "${Currencies.format(entry.yearly(today), item.currency)} a year" + if (item.isShared) " for you" else "",
                     Modifier.padding(top = 8.dp),
                     color = shades.muted,
                     style = MaterialTheme.typography.bodyMedium,
@@ -111,7 +115,7 @@ fun DetailScreen(
             if (trial != null && trial >= today && item.status == Status.ACTIVE) Card {
                 CardTitle(Glyph.ALARM, "Free trial")
                 Text("Cancel by ${trial.short(today)}", Modifier.padding(top = 8.dp), color = shades.warn, style = MaterialTheme.typography.headlineSmall)
-                Text("${trial.away(today)}. After that you'll be charged ${Currencies.format(entry.priceOn(trial.plusDays(1)), item.currency)}.", color = shades.muted, style = MaterialTheme.typography.bodyMedium)
+                Text("${trial.away(today)}. After that you'll be charged ${Currencies.format(entry.leavesOn(trial.plusDays(1)), item.currency)}.", color = shades.muted, style = MaterialTheme.typography.bodyMedium)
             }
             val contract = item.contractEnds
             if (contract != null) Card {
@@ -129,6 +133,8 @@ fun DetailScreen(
                 } else {
                     CardTitle(if (item.status == Status.PAUSED) Glyph.PAUSE else Glyph.STOP, item.status.label)
                     Text("It isn't counted in your totals. Its details and history are kept.", Modifier.padding(top = 8.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)
+                    val saved = remember(entry, today, region) { entry.saved(today, region) }
+                    if (saved.isPositive) Text("${Currencies.format(saved, item.currency)} saved since you cancelled", Modifier.padding(top = 8.dp), color = shades.main, style = MaterialTheme.typography.titleSmall)
                 }
             }
 
@@ -183,11 +189,11 @@ fun DetailScreen(
         ChangeDialog(
             title = item.name,
             payment = payment,
-            usual = entry.priceOn(payment.date),
+            usual = entry.leavesOn(payment.date),
             currency = item.currency,
             today = today,
             resetLabel = "Back to normal",
-            hint = "Use 0 to skip this one",
+            hint = if (item.paysAll) "Use 0 to skip this one" else "What you pay yourself. Use 0 to skip this one",
             onReset = { entry.changes.firstOrNull { it.nominal == payment.nominal }?.let(onReset) },
             onClose = { changing = null },
             onPaid = { onPaid(payment, it) },

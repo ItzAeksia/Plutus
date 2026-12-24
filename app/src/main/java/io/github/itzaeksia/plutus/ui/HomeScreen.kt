@@ -43,24 +43,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.plutus.model.Balance
-import io.github.itzaeksia.plutus.model.CategoryTotal
+import io.github.itzaeksia.plutus.model.Category
 import io.github.itzaeksia.plutus.model.CurrencyTotals
 import io.github.itzaeksia.plutus.model.Deadline
 import io.github.itzaeksia.plutus.model.HolidayRegion
-import io.github.itzaeksia.plutus.model.PayCard
-import io.github.itzaeksia.plutus.model.deadlines
 import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.LeftOver
 import io.github.itzaeksia.plutus.model.Outlook
+import io.github.itzaeksia.plutus.model.PayCard
 import io.github.itzaeksia.plutus.model.SpendingWithPhotos
+import io.github.itzaeksia.plutus.model.deadlines
 import io.github.itzaeksia.plutus.model.mainSource
-import io.github.itzaeksia.plutus.model.spentIn
 import io.github.itzaeksia.plutus.model.outlook
+import io.github.itzaeksia.plutus.model.short
+import io.github.itzaeksia.plutus.model.spentIn
 import io.github.itzaeksia.plutus.model.totals
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
-import io.github.itzaeksia.plutus.model.short
 import io.github.itzaeksia.plutus.theme.LocalShades
 import java.time.LocalDate
 import java.time.YearMonth
@@ -97,7 +97,7 @@ fun HomeScreen(
     val upcoming = remember(items, today, region) {
         items.mapNotNull { entry -> entry.nextPayment(today, region)?.let { it.date to entry } }.sortedBy { it.first }.take(5)
     }
-    val dates = remember(items, cards, today, region) { deadlines(items, cards, today, region) }
+    val dates = remember(items, cards, today, region, spending) { deadlines(items, cards, today, region, spending.map { it.spending }) }
     var typingBalance by rememberSaveable { mutableStateOf(false) }
     var yearly by rememberSaveable { mutableStateOf(false) }
 
@@ -134,7 +134,10 @@ fun HomeScreen(
         if (offerReminders) item(key = "offer") { ReminderOffer(onReminders, onNoReminders) }
         if (dates.isNotEmpty()) {
             item { SectionTitle("Don't miss", Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp)) }
-            items(dates, key = { "date ${it.itemId} ${it.cardId} ${it.date}" }) { DeadlineRow(it, today) { it.itemId?.let(onOpen) ?: onCards() } }
+            items(dates, key = { "date ${it.itemId} ${it.cardId} ${it.spendingId} ${it.date}" }) { DeadlineRow(it, today) {
+                val bought = spending.firstOrNull { entry -> entry.spending.id == it.spendingId }
+                if (bought != null) onReceipt(bought) else it.itemId?.let(onOpen) ?: onCards()
+            } }
         }
         if (upcoming.isNotEmpty()) {
             item {
@@ -272,13 +275,14 @@ private fun LeftRow(left: LeftOver, today: LocalDate, onClick: () -> Unit) {
     val soft = Color.White.copy(alpha = 0.94f)
     val label = when {
         left.amount.isNegative -> "Short"
-        left.spent.isPositive -> "Left to spend"
+        !left.spent.isZero -> "Left to spend"
         else -> "Left after bills"
     }
     val notes = listOfNotNull(
         "Until ${left.until.short(today)}",
         left.balanceDate?.let { "from your balance on ${it.short(today)}" },
         "after bills and ${money(left.spent)} spent".takeIf { left.spent.isPositive },
+        "with ${money(left.spent.abs())} back from refunds".takeIf { left.spent.isNegative },
         "counting ${money(left.stillToCome)} still to come in".takeIf { left.stillToCome.isPositive },
         "not counting ${left.uncounted.joinToString(" or ")}, which has no amount".takeIf { left.uncounted.isNotEmpty() },
     ).joinToString(", ")
@@ -307,7 +311,7 @@ private fun DeadlineRow(deadline: Deadline, today: LocalDate, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(42.dp).clip(TileShape).background(shades.raised), contentAlignment = Alignment.Center) {
-            GlyphIcon(if (deadline.cardId != null) Glyph.CARD else Glyph.ALARM, if (close) shades.warn else shades.main, size = 22.dp)
+            GlyphIcon(if (deadline.spendingId != null) Glyph.RECEIPT else if (deadline.cardId != null) Glyph.CARD else Glyph.ALARM, if (close) shades.warn else shades.main, size = 22.dp)
         }
         Column(Modifier.weight(1f)) {
             Text(deadline.title, color = shades.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -369,25 +373,25 @@ private fun Breakdown(total: CurrencyTotals, yearly: Boolean, showCurrency: Bool
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        for (row in total.categories) CategoryRow(row, total.currency, if (yearly) row.yearly else row.monthly, most)
+        for (row in total.categories) CategoryRow(row.category, total.currency, if (yearly) row.yearly else row.monthly, most)
     }
 }
 
 @Composable
-private fun CategoryRow(row: CategoryTotal, currency: String, amount: Money, most: Long) {
+fun CategoryRow(category: Category, currency: String, amount: Money, most: Long) {
     val shades = LocalShades.current
     val part = grow((amount.pence.toDouble() / most).toFloat())
     Row(
-        Modifier.says("${row.category.label}, ${Currencies.format(amount, currency)}"),
+        Modifier.says("${category.label}, ${Currencies.format(amount, currency)}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(42.dp).clip(TileShape).background(shades.raised), contentAlignment = Alignment.Center) {
-            GlyphIcon(row.category.glyph, shades.main, size = 22.dp)
+            GlyphIcon(category.glyph, shades.main, size = 22.dp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row {
-                Text(row.category.label, Modifier.weight(1f), color = shades.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(category.label, Modifier.weight(1f), color = shades.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(Currencies.format(amount, currency), color = shades.text, style = MaterialTheme.typography.titleSmall)
             }
             Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(shades.raised)) {

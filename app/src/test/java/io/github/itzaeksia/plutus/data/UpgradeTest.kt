@@ -11,15 +11,16 @@ import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.Kind
 import io.github.itzaeksia.plutus.model.RepeatUnit
 import io.github.itzaeksia.plutus.model.Schedule
+import io.github.itzaeksia.plutus.model.Spending
+import java.io.File
+import java.time.LocalDate
+import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import java.io.File
-import java.time.LocalDate
-import kotlin.test.assertEquals
 
 /** Updating the app must never lose or change what someone has entered. */
 @RunWith(AndroidJUnit4::class)
@@ -36,6 +37,13 @@ class UpgradeTest {
         withPay(old)
         old.execSQL("INSERT INTO prices (id, itemId, start, amount) VALUES (1, 7, 21000, 90000)")
         old.execSQL("INSERT INTO cards (id, name, expires) VALUES (1, 'Monzo', 21000)")
+    }
+
+    @Test
+    fun `data from 0_4_0 comes through unchanged`() = upgrade(4) { old ->
+        withPay(old)
+        old.execSQL("INSERT INTO spending (id, shop, amount, currency, category, date, paymentMethod, notes, addedAt) VALUES (2, 'Tesco', 4083, 'GBP', 'GROCERIES', 20811, 'Monzo', '', 5)")
+        old.execSQL("INSERT INTO photos (file, `key`, spendingId, place) VALUES ('a', x'0102', 2, 0)")
     }
 
     private fun withPay(old: SQLiteDatabase) {
@@ -86,7 +94,11 @@ class UpgradeTest {
         }
         assertEquals(if (version == 3) listOf(90_000L) else emptyList(), entry.prices.map { it.amount })
         assertEquals(if (version == 3) 1 else 0, database.cards().watchAll().first().size)
-        assertEquals(emptyList(), database.spending().watchAll().first())
+        val bought = database.spending().watchAll().first()
+        if (version < 4) assertEquals(emptyList(), bought) else {
+            assertEquals(Spending(2, "Tesco", 4_083, "GBP", Category.GROCERIES, LocalDate.ofEpochDay(20_811), "Monzo", "", 5), bought.single().spending)
+            assertEquals(listOf<Byte>(1, 2), bought.single().photos.single().key.toList())
+        }
         database.close()
     }
 }

@@ -71,7 +71,8 @@ fun EditScreen(
     /** True when a new price only counts from today. */
     onSave: (Boolean) -> Unit,
     onClose: () -> Unit,
-    onTab: (Adding) -> Unit,
+    /** Null leaves the tabs out. */
+    onTab: ((Adding) -> Unit)?,
     /** The price in use now, when editing. Null for something new. */
     priceNow: Money? = null,
     usualReminders: String = "1",
@@ -93,7 +94,7 @@ fun EditScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            if (draft.id == 0L) AddTabs(if (draft.kind == Kind.BILL) Adding.BILL else Adding.SUBSCRIPTION, onTab)
+            if (draft.id == 0L && onTab != null) AddTabs(if (draft.kind == Kind.BILL) Adding.BILL else Adding.SUBSCRIPTION, onTab)
             else Switcher(Kind.entries.map { it to it.label }, draft.kind, Modifier.fillMaxWidth()) { onChange(draft.copy(kind = it)) }
 
             Column {
@@ -126,14 +127,16 @@ fun EditScreen(
 
             ScheduleEditor(draft.schedule, today, region, forPay = false) { onChange(draft.copy(schedule = it)) }
 
-            val money = draft.money
+            val money = draft.myCost
             val schedule = draft.schedule.toSchedule()
             AnimatedVisibility(money != null && schedule != null) {
                 if (money != null && schedule != null) Card {
-                    Text("${Currencies.format(schedule.yearly(money), draft.currency)} a year", color = shades.text, style = MaterialTheme.typography.titleLarge)
+                    Text("${Currencies.format(schedule.yearly(money), draft.currency)} a year" + if (draft.shared) " for you" else "", color = shades.text, style = MaterialTheme.typography.titleLarge)
                     Text("${Currencies.format(schedule.monthly(money), draft.currency)} a month on average", color = shades.muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+
+            ShareEditor(draft, onChange)
 
             Extras(draft, today, usualReminders, exactAllowed, onAllowExact, onChange)
 
@@ -213,6 +216,31 @@ fun AddTabs(chosen: Adding, onTab: (Adding) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Splitting a bill with other people. */
+@Composable
+private fun ShareEditor(draft: Draft, onChange: (Draft) -> Unit) {
+    val shades = LocalShades.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SwitchRow("I share the cost", "Only your part counts in your totals", draft.shared) { onChange(draft.copy(shared = it)) }
+        if (!draft.shared) return@Column
+        Switcher(listOf(true to "Equally", false to "My amount"), draft.equalShare, Modifier.fillMaxWidth()) { onChange(draft.copy(equalShare = it)) }
+        if (draft.equalShare) Field("People, you included", draft.shareWays, { onChange(draft.copy(shareWays = it)) }, keyboard = KeyboardType.Number)
+        else Field("My share", draft.shareAmount, { onChange(draft.copy(shareAmount = it)) }, keyboard = KeyboardType.Decimal, hint = "It stays the same if the price changes")
+        val mine = draft.myCost
+        if (mine != null) Text("Your share is ${Currencies.format(mine, draft.currency)}", color = shades.main, style = MaterialTheme.typography.titleSmall)
+        else if (draft.money != null) draft.shareError?.let { Text(it, color = shades.bad, style = MaterialTheme.typography.labelLarge) }
+        Label("Who pays the company?")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("I pay it all", draft.paysAll) { onChange(draft.copy(paysAll = true)) }
+            Pill("Only my share", !draft.paysAll) { onChange(draft.copy(paysAll = false)) }
+        }
+        Text(
+            if (draft.paysAll) "The whole price leaves your account, so that's what counts before payday." else "Only your share leaves your account.",
+            color = shades.muted, style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

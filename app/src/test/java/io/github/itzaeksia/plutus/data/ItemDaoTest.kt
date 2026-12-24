@@ -4,23 +4,29 @@ import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.itzaeksia.plutus.model.Balance
 import io.github.itzaeksia.plutus.model.Category
+import io.github.itzaeksia.plutus.model.Change
 import io.github.itzaeksia.plutus.model.EventType
+import io.github.itzaeksia.plutus.model.Income
 import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.Kind
-import io.github.itzaeksia.plutus.model.Schedule
-import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.model.Paid
 import io.github.itzaeksia.plutus.model.PayCard
 import io.github.itzaeksia.plutus.model.Photo
 import io.github.itzaeksia.plutus.model.Price
-import io.github.itzaeksia.plutus.model.Spending
+import io.github.itzaeksia.plutus.model.Schedule
+import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.model.Snooze
+import io.github.itzaeksia.plutus.model.Spending
+import io.github.itzaeksia.plutus.model.Split
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.model.WeekendRule
-import io.github.itzaeksia.plutus.model.Balance
-import io.github.itzaeksia.plutus.model.Change
-import io.github.itzaeksia.plutus.model.Income
+import java.time.LocalDate
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -28,11 +34,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import java.time.LocalDate
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** Same tables and queries as the app, without the encryption, which needs a real phone. */
 @RunWith(AndroidJUnit4::class)
@@ -158,7 +159,14 @@ class ItemDaoTest {
         assertEquals(bought.copy(id = saved.spending.id), saved.spending)
         assertEquals(listOf("b", "a"), saved.photos.sortedBy { it.place }.map { it.file })
         assertEquals(listOf<Byte>(1, 2), saved.photos.first { it.file == "b" }.key.toList())
+        val parts = listOf(Split(0, 0, Category.HOME, 100), Split(0, 1, Category.CLOTHES, 50))
+        spending.save(saved.spending.copy(amount = 1_000), photos, parts)
+        assertEquals(
+            listOf(Category.GROCERIES to 850L, Category.HOME to 100L, Category.CLOTHES to 50L),
+            spending.watchAll().first().single().parts.map { it.first to it.second.pence },
+        )
         spending.save(saved.spending.copy(amount = 1), listOf(photos[1]))
+        assertEquals(emptyList(), spending.watchAll().first().single().splits)
         assertEquals(listOf("a"), spending.photoFiles())
         spending.delete(saved.spending.id)
         assertEquals(emptyList(), spending.photoFiles())

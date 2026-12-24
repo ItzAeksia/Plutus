@@ -14,11 +14,11 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -133,7 +133,7 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
                     onNoReminders = { model.changeSettings { it.copy(remindersOffered = true) } },
                 )
             } else {
-                ListScreen(model.items, model.today, settings.region, space, onOpen = { model.open(Screen.Detail(it)) }, onAdd = model::add)
+                ListScreen(model.items, model.today, settings.region, space, onOpen = { model.open(Screen.Detail(it)) }, onAdd = model::add, mainCurrency = settings.currency, onSavings = { model.open(Screen.Savings) })
             }
         }
         is Screen.Detail -> {
@@ -165,7 +165,7 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
                 onChange = { model.draft = it },
                 onSave = model::save,
                 onClose = model::back,
-                onTab = model::switchAdding,
+                onTab = if (model.canSwitchAdding) model::switchAdding else null,
                 priceNow = remember(draft.id) { model.items.firstOrNull { it.item.id == draft.id }?.priceOn(model.today) },
                 usualReminders = settings.remind,
                 exactAllowed = model.health.exact,
@@ -197,9 +197,12 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
                 onClose = model::closeReceipt,
                 onTab = model::switchAdding,
                 onRemove = model::removePhoto,
+                onRefund = model::refundReceipt,
+                onRepeat = model::repeatReceipt,
             )
         }
-        Screen.SpendingList -> SpendingScreen(model.spending, model.today, settings.currency, model::back, model::addReceipt, model::editReceipt)
+        Screen.SpendingList -> SpendingScreen(model.spending, model.today, settings.currency, model::back, model::addReceipt, model::editReceipt, model.incomes, settings.region)
+        Screen.Savings -> SavingsScreen(model.items, model.incomes, model.today, settings.currency, settings.region, model::back) { model.open(Screen.Detail(it)) }
         Screen.Reminders -> RemindersScreen(settings, model.health, fixes, model::changeSettings, model::back, model::testReminder, model::testAlarm)
         Screen.Cards -> CardsScreen(
             model.cards, model.items, model.today, settings.region, model::back, model::saveCard, model::deleteCard,

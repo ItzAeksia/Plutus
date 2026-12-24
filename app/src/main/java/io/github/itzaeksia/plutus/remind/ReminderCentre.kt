@@ -76,6 +76,7 @@ class ReminderCentre(private val app: PlutusApp) {
             val all = reminders(
                 database.items().watchAll().first(), database.cards().watchAll().first(), settings.remind, settings.remindTime,
                 now.minusDays(LOOK_BACK), now.plusDays(LOOK_AHEAD), settings.region,
+                database.spending().watchAll().first().map { it.spending },
             )
             val snoozed = database.cards().snoozes().associateBy { it.name }
             val due = mutableListOf<Reminder>()
@@ -124,14 +125,15 @@ class ReminderCentre(private val app: PlutusApp) {
             add("Snooze" to pending(ACTION_SNOOZE, 0, reminder.name))
             if (reminder.itemId != null && reminder.kind in CANCELLABLE) add("Cancelled" to pending(ACTION_CANCELLED, 0, reminder.name, reminder.itemId))
         }
-        post(reminder.name, reminder.title, reminder.text, reminder.loud, reminder.itemId, actions)
+        post(reminder.name, reminder.title, reminder.text, reminder.loud, reminder.itemId, actions, reminder.spendingId)
     }
 
-    private fun post(tag: String, title: String, text: String, loud: Boolean, item: Long?, actions: List<Pair<String, PendingIntent>>) {
+    private fun post(tag: String, title: String, text: String, loud: Boolean, item: Long?, actions: List<Pair<String, PendingIntent>>, spent: Long? = null) {
         if (!canNotify()) return
         makeChannels()
         val open = Intent(app, MainActivity::class.java).setData(Uri.fromParts("plutus", tag, null)).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (item != null) open.putExtra(ITEM, item)
+        if (spent != null) open.putExtra(SPENT, spent)
         val channel = if (loud) LOUD else ORDINARY
         val hidden = Notification.Builder(app, channel).setSmallIcon(R.drawable.ic_notification).setContentTitle("Plutus").setContentText("A reminder").build()
         val builder = Notification.Builder(app, channel)
@@ -189,6 +191,7 @@ class ReminderCentre(private val app: PlutusApp) {
 
     companion object {
         const val ITEM = "item"
+        const val SPENT = "spent"
         private const val NAME = "name"
         private const val NOMINAL = "nominal"
         private const val LAST = "lastCheck"

@@ -55,7 +55,7 @@ fun arrange(items: List<ItemWithEvents>, filter: Filter, order: Order, today: Lo
 }
 
 @Composable
-fun ListScreen(items: List<ItemWithEvents>, today: LocalDate, region: HolidayRegion, bottomSpace: PaddingValues, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
+fun ListScreen(items: List<ItemWithEvents>, today: LocalDate, region: HolidayRegion, bottomSpace: PaddingValues, onOpen: (Long) -> Unit, onAdd: () -> Unit, mainCurrency: String = "GBP", onSavings: () -> Unit = {}) {
     val shades = LocalShades.current
     var filter by rememberSaveable { mutableStateOf(Filter.ACTIVE) }
     var order by rememberSaveable { mutableStateOf(Order.NEXT) }
@@ -80,6 +80,7 @@ fun ListScreen(items: List<ItemWithEvents>, today: LocalDate, region: HolidayReg
                 }
             }
         }
+        if (items.isNotEmpty()) item(key = "savings") { SavingsRow(items, today, mainCurrency, region, onSavings) }
         if (items.isEmpty()) {
             item { EmptyScreen("Nothing here yet", "Everything you add is listed here.", "Add the first one", onAdd) }
         } else if (shown.isEmpty()) {

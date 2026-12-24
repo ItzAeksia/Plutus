@@ -9,6 +9,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Relation
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
+import io.github.itzaeksia.plutus.money.sum
+import java.math.RoundingMode
 import java.time.LocalDate
 
 enum class Kind(val label: String) { SUBSCRIPTION("Subscription"), BILL("Bill") }
@@ -67,8 +69,19 @@ data class Item(
     @ColumnInfo(defaultValue = "30") val noticeDays: Int = 30,
     /** How long before the end they'll let you upgrade or renew. Zero when they don't. */
     @ColumnInfo(defaultValue = "30") val upgradeDays: Int = 30,
+    /** How many people split it equally, you included. */
+    @ColumnInfo(defaultValue = "1") val shareWays: Int = 1,
+    /** Your share when it isn't an equal one. */
+    val shareAmount: Long? = null,
+    /** You pay the whole price and are paid back, rather than only ever paying your share. */
+    @ColumnInfo(defaultValue = "1") val paysAll: Boolean = true,
 ) {
     val money: Money get() = Money(amount)
+
+    val isShared: Boolean get() = shareWays > 1 || shareAmount != null
+
+    /** Your part of a price. A share typed as an amount stays the same when the price goes up. */
+    fun myShare(price: Money): Money = shareAmount?.let { minOf(Money(it), price) } ?: price.div(shareWays, RoundingMode.HALF_UP)
 
     val upgradeFrom: LocalDate? get() = contractEnds?.minusDays(upgradeDays.toLong())?.takeIf { upgradeDays > 0 }
 
@@ -127,19 +140,45 @@ data class ItemWithEvents(
 
     fun nextPayment(today: LocalDate, region: HolidayRegion): Payment? = upcoming(today, 1, region).firstOrNull()
 
-    /** Fills in the price on the day, unless this one payment was given its own amount. */
+    /** Fills in what leaves the account on the day, unless this one payment was given its own amount. */
     private fun priced(payment: Payment) =
-        payment.copy(amount = payment.amount ?: priceOn(payment.date), paid = paid.any { it.nominal == payment.nominal })
+        payment.copy(amount = payment.amount ?: leavesOn(payment.date), paid = paid.any { it.nominal == payment.nominal })
 
     private fun priceRow(date: LocalDate): Price? = prices.filter { it.start <= date }.maxByOrNull { it.start }
 
     fun priceOn(date: LocalDate): Money = Money(priceRow(date)?.amount ?: item.amount)
 
+    /** What really leaves your account: the whole price, or only your share if that's all you pay. */
+    fun leavesOn(date: LocalDate): Money = priceOn(date).let { if (item.paysAll) it else item.myShare(it) }
+
+    /** Your part of money that left, once anyone who shares it has paid you back. */
+    fun mine(left: Money): Money = if (item.paysAll) item.myShare(left) else left
+
+    /**
+     * Payments that would have gone out since it was cancelled, counted for a year. Any longer and something
+     * cancelled long ago would claim more than anyone would really have spent.
+     */
+    fun saved(today: LocalDate, region: HolidayRegion): Money {
+        val spans = mutableListOf<Pair<LocalDate, LocalDate>>()
+        var start: LocalDate? = null
+        for (event in events.filter { it.type in SWITCHES }.sortedWith(compareBy({ it.date }, { it.id }))) {
+            if (event.type == EventType.CANCELLED) start = start ?: event.date
+            else start?.let { spans += it to event.date.minusDays(1); start = null }
+        }
+        start?.let { spans += it to today }
+        val counted = paid.map { it.nominal }.toSet()
+        return spans.flatMap { (from, to) ->
+            val last = minOf(to, from.plusYears(1).minusDays(1), today)
+            if (last < from) emptyList() else item.schedule.payments(from, last, null, changes, region).filter { it.nominal !in counted }
+        }.map { mine(it.amount ?: leavesOn(it.date)) }.sum()
+    }
+
     fun nextPrice(today: LocalDate): Price? = prices.filter { it.start > today }.minByOrNull { it.start }
 
-    fun monthly(today: LocalDate): Money = item.schedule.monthly(priceOn(today))
+    /** Your share, averaged over a year. */
+    fun monthly(today: LocalDate): Money = item.schedule.monthly(item.myShare(priceOn(today)))
 
-    fun yearly(today: LocalDate): Money = item.schedule.yearly(priceOn(today))
+    fun yearly(today: LocalDate): Money = item.schedule.yearly(item.myShare(priceOn(today)))
 
     /**
      * What to save after the form is changed. If the price is different, it either starts today, leaving

@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity() {
     private fun follow(intent: Intent) {
         val id = intent.getLongExtra(ReminderCentre.ITEM, 0)
         if (id != 0L) model.openFromReminder(id)
+        val spent = intent.getLongExtra(ReminderCentre.SPENT, 0)
+        if (spent != 0L) model.openFromReminder(spent, isSpending = true)
         // Receipts shared from another app, such as a gallery or an email.
         if (intent.type?.startsWith("image/") != true) return
         when (intent.action) {

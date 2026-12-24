@@ -60,6 +60,7 @@ sealed interface Screen {
     data object Cards : Screen
     data object Receipt : Screen
     data object SpendingList : Screen
+    data object Savings : Screen
 }
 
 enum class Data { LOADING, READY, UNREADABLE }
@@ -159,10 +160,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var asked: Long? = null
+    private var askedSpending = false
 
     /** Goes to what a notification was about, once the data is there. */
-    fun openFromReminder(id: Long) {
+    fun openFromReminder(id: Long, isSpending: Boolean = false) {
         asked = id
+        askedSpending = isSpending
         openAsked()
     }
 
@@ -171,7 +174,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (data != Data.READY) return
         asked = null
         // Whatever's half typed matters more.
-        if (screen != Screen.Edit && screen != Screen.EditPay && screen != Screen.Receipt && items.any { it.item.id == id }) open(Screen.Detail(id))
+        if (screen == Screen.Edit || screen == Screen.EditPay || screen == Screen.Receipt) return
+        if (askedSpending) spending.firstOrNull { it.spending.id == id }?.let(::editReceipt)
+        else if (items.any { it.item.id == id }) open(Screen.Detail(id))
     }
 
     fun testReminder() = app.reminders.testIn(60_000)
@@ -251,7 +256,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         startReceipt(blankReceipt())
     }
 
-    fun editReceipt(entry: SpendingWithPhotos) = startReceipt(SpendingDraft.from(entry))
+    fun editReceipt(entry: SpendingWithPhotos) = startReceipt(SpendingDraft.from(entry, spending.map { it.spending }))
+
+    /** Money back on the receipt that's open. It becomes an entry of its own. */
+    fun refundReceipt() {
+        val entry = openReceipt ?: return
+        startReceipt(SpendingDraft.refundFor(entry, spending.map { it.spending }, today))
+    }
+
+    /** Opens the bill form filled in from the receipt that's open, which stays as it is. */
+    fun repeatReceipt() {
+        openReceipt?.let { startDraft(it.spending.toBill(today)) }
+    }
+
+    private val openReceipt: SpendingWithPhotos? get() = receipt?.let { form -> spending.firstOrNull { it.spending.id == form.id } }
+
+    /** Not while making a bill from a receipt, or swapping tabs would write over the receipt underneath. */
+    val canSwitchAdding: Boolean get() = Screen.Receipt !in stack.dropLast(1)
 
     private fun startReceipt(new: SpendingDraft) {
         readJob?.cancel()
@@ -326,7 +347,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         saving = true
         viewModelScope.launch {
             try {
-                dao.save(entry, if (form.keepPhotos) form.photos else emptyList())
+                dao.save(entry, if (form.keepPhotos) form.photos else emptyList(), form.toSplits())
                 if (screen == Screen.Receipt) closeReceipt()
             } finally {
                 saving = false

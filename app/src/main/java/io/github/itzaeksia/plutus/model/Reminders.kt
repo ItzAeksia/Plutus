@@ -65,7 +65,7 @@ object RemindRule {
     }
 }
 
-enum class ReminderKind { PAYMENT, TRIAL_SOON, TRIAL_ALARM, TRIAL_LAST_DAY, UPGRADE, NOTICE, CONTRACT_END, CARD, PRICE }
+enum class ReminderKind { PAYMENT, TRIAL_SOON, TRIAL_ALARM, TRIAL_LAST_DAY, UPGRADE, NOTICE, CONTRACT_END, CARD, PRICE, RETURN, WARRANTY }
 
 data class Reminder(
     val kind: ReminderKind,
@@ -78,12 +78,13 @@ data class Reminder(
     val nominal: LocalDate? = null,
     /** What it's leading up to. After this day there's no point showing it. */
     val until: LocalDate,
+    val spendingId: Long? = null,
 ) {
     /** Trials about to turn into charges get the alarm sound. */
     val loud: Boolean get() = kind == ReminderKind.TRIAL_ALARM
 
     /** The same every time it's worked out, so it can be snoozed or replaced. */
-    val name: String get() = "$kind:${itemId ?: "card$cardId"}:$until:${at.toLocalDate()}"
+    val name: String get() = "$kind:${itemId ?: spendingId?.let { "spent$it" } ?: "card$cardId"}:$until:${at.toLocalDate()}"
 }
 
 /** Every reminder between two moments, the first left out and the last included, soonest first. */
@@ -95,11 +96,12 @@ fun reminders(
     after: LocalDateTime,
     upTo: LocalDateTime,
     region: HolidayRegion,
+    spending: List<Spending> = emptyList(),
 ): List<Reminder> {
     val found = mutableListOf<Reminder>()
-    fun add(kind: ReminderKind, day: LocalDate, title: String, text: String, until: LocalDate, item: Item? = null, card: PayCard? = null, nominal: LocalDate? = null) {
+    fun add(kind: ReminderKind, day: LocalDate, title: String, text: String, until: LocalDate, item: Item? = null, card: PayCard? = null, nominal: LocalDate? = null, spent: Spending? = null) {
         val at = day.atTime(time)
-        if (at > after && at <= upTo) found += Reminder(kind, at, title, text, item?.id, card?.id, nominal, until)
+        if (at > after && at <= upTo) found += Reminder(kind, at, title, text, item?.id, card?.id, nominal, until, spent?.id)
     }
 
     for (entry in items) {
@@ -123,7 +125,7 @@ fun reminders(
         }
 
         item.trialEnds?.let { end ->
-            val price = Currencies.format(entry.priceOn(end.plusDays(1)), item.currency)
+            val price = Currencies.format(entry.leavesOn(end.plusDays(1)), item.currency)
             fun trial(kind: ReminderKind, before: Long, title: String) =
                 add(kind, end.minusDays(before), title, "Cancel by ${end.short(end.minusDays(before))}, or you'll be charged $price.", end, item)
             trial(ReminderKind.TRIAL_SOON, 3, "${item.name}: your free trial ends in 3 days")
@@ -165,6 +167,23 @@ fun reminders(
         val day = card.expires.minusMonths(1)
         add(ReminderKind.CARD, day, "${card.name} runs out on ${card.expires.short(day)}", "Update it with ${listed(names)}, or the payment will fail.", card.expires, card = card)
     }
+    for (bought in spending) {
+        if (bought.refund || bought.remaining(spending).isZero) continue
+        val amount = Currencies.format(bought.money, bought.currency)
+        bought.returnBy?.let { by ->
+            for (before in listOf(3L, 0L)) {
+                val day = by.minusDays(before)
+                if (day > bought.date) add(
+                    ReminderKind.RETURN, day, if (before == 0L) "Last day to return things to ${bought.shop}" else "${bought.shop}: return by ${by.short(day)}",
+                    "You spent $amount on ${bought.date.short(day)}. Take the receipt.", by, spent = bought,
+                )
+            }
+        }
+        bought.warrantyEnds?.let { ends ->
+            val day = ends.minusDays(14)
+            add(ReminderKind.WARRANTY, day, "${bought.shop}: a warranty ends on ${ends.short(day)}", "You spent $amount on ${bought.date.short(day)}. If anything's wrong with it, claim before then.", ends, spent = bought)
+        }
+    }
     return found.sortedWith(compareBy({ it.at }, { it.kind }, { it.title }))
 }
 
@@ -181,10 +200,10 @@ fun listed(names: List<String>, most: Int = 4): String = when {
 }
 
 /** Something on the home screen that has a date to beat. */
-data class Deadline(val date: LocalDate, val title: String, val text: String, val itemId: Long?, val cardId: Long?)
+data class Deadline(val date: LocalDate, val title: String, val text: String, val itemId: Long?, val cardId: Long?, val spendingId: Long? = null)
 
 /** Trials, contracts and cards with a date coming up in the next [within] days, soonest first. */
-fun deadlines(items: List<ItemWithEvents>, cards: List<PayCard>, today: LocalDate, region: HolidayRegion, within: Long = 45): List<Deadline> {
+fun deadlines(items: List<ItemWithEvents>, cards: List<PayCard>, today: LocalDate, region: HolidayRegion, spending: List<Spending> = emptyList(), within: Long = 45): List<Deadline> {
     val found = mutableListOf<Deadline>()
     for (entry in items) {
         val item = entry.item
@@ -203,6 +222,12 @@ fun deadlines(items: List<ItemWithEvents>, cards: List<PayCard>, today: LocalDat
     for (card in cards) {
         val names = card.affected(items, region).map { it.item.name }
         if (names.isNotEmpty()) found += Deadline(card.expires, "${card.name} runs out", "Update ${listed(names, 2)} by ${card.expires.short(today)}", null, card.id)
+    }
+    for (bought in spending) {
+        if (bought.refund || bought.remaining(spending).isZero) continue
+        // Only once they're close, or every shop with a returns policy would fill the page.
+        bought.returnBy?.takeIf { it <= today.plusDays(7) }?.let { found += Deadline(it, bought.shop, "Return by ${it.short(today)}", null, null, bought.id) }
+        bought.warrantyEnds?.takeIf { it <= today.plusDays(14) }?.let { found += Deadline(it, bought.shop, "Warranty ends ${it.short(today)}", null, null, bought.id) }
     }
     return found.filter { it.date >= today && it.date <= today.plusDays(within) }.sortedBy { it.date }
 }

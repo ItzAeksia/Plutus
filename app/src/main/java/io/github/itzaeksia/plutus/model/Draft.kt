@@ -2,6 +2,7 @@ package io.github.itzaeksia.plutus.model
 
 import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
+import java.math.RoundingMode
 import java.net.URI
 import java.time.LocalDate
 
@@ -108,7 +109,32 @@ data class Draft(
     val contractEnds: LocalDate? = null,
     val noticeDays: String = "30",
     val upgradeDays: String = "30",
+    val shared: Boolean = false,
+    /** Split equally between [shareWays], or a typed [shareAmount]. */
+    val equalShare: Boolean = true,
+    val shareWays: String = "2",
+    val shareAmount: String = "",
+    val paysAll: Boolean = true,
 ) {
+    private val ways: Int? get() = shareWays.trim().toIntOrNull()?.takeIf { it in 2..50 }
+    private val ownShare: Money? get() = Currencies.parse(shareAmount, currency)?.takeIf { !it.isNegative }
+
+    val shareError: String?
+        get() = when {
+            !shared -> null
+            equalShare -> if (ways == null) "Use a number of people from 2 to 50, you included" else null
+            shareAmount.isBlank() || ownShare == null -> "Enter your share"
+            money?.let { ownShare!! > it } == true -> "Your share can't be more than the price"
+            else -> null
+        }
+
+    /** What it costs you once it's split, or the whole price. Null until the form makes sense. */
+    val myCost: Money?
+        get() {
+            val price = money ?: return null
+            return if (!shared) price else if (shareError != null) null else if (equalShare) price.div(ways!!, RoundingMode.HALF_UP) else ownShare
+        }
+
     private fun days(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in 0..365 }
 
     /** Charged for the first time when the trial ends, so the first payment follows that date. */
@@ -129,7 +155,7 @@ data class Draft(
         }
     val linkError: String? get() = if (cancelLink.isBlank() || webLink(cancelLink) != null) null else "That isn't a web address"
 
-    val firstError: String? get() = nameError ?: amountError ?: schedule.error ?: contractError ?: paidWithError ?: linkError
+    val firstError: String? get() = nameError ?: amountError ?: schedule.error ?: shareError ?: contractError ?: paidWithError ?: linkError
 
     /** [original] keeps what the form doesn't show, such as whether the item is paused. Null if something needs fixing. */
     fun toItem(original: Item?): Item? {
@@ -151,6 +177,9 @@ data class Draft(
             contractEnds = contractEnds,
             noticeDays = days(noticeDays) ?: 30,
             upgradeDays = days(upgradeDays) ?: 30,
+            shareWays = if (shared && equalShare) ways!! else 1,
+            shareAmount = if (shared && !equalShare) ownShare!!.pence else null,
+            paysAll = !shared || paysAll,
         )
     }
 
@@ -172,6 +201,11 @@ data class Draft(
             contractEnds = item.contractEnds,
             noticeDays = item.noticeDays.toString(),
             upgradeDays = item.upgradeDays.toString(),
+            shared = item.isShared,
+            equalShare = item.shareAmount == null,
+            shareWays = item.shareWays.coerceAtLeast(2).toString(),
+            shareAmount = item.shareAmount?.let { Currencies.plain(Money(it), item.currency) }.orEmpty(),
+            paysAll = item.paysAll,
         ) }
 
         /** Card numbers have 12 digits or more. Plutus never needs one, so it won't store one. */

@@ -15,6 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,11 +44,11 @@ import io.github.itzaeksia.plutus.model.IncomeWithChanges
 import io.github.itzaeksia.plutus.model.Item
 import io.github.itzaeksia.plutus.model.ItemWithEvents
 import io.github.itzaeksia.plutus.model.Kind
-import io.github.itzaeksia.plutus.model.Repeat
 import io.github.itzaeksia.plutus.model.Paid
 import io.github.itzaeksia.plutus.model.PayCard
 import io.github.itzaeksia.plutus.model.Photo
 import io.github.itzaeksia.plutus.model.Price
+import io.github.itzaeksia.plutus.model.Repeat
 import io.github.itzaeksia.plutus.model.RepeatUnit
 import io.github.itzaeksia.plutus.model.Schedule
 import io.github.itzaeksia.plutus.model.ScheduleDraft
@@ -59,16 +63,16 @@ import io.github.itzaeksia.plutus.remind.Health
 import io.github.itzaeksia.plutus.theme.LocalShades
 import io.github.itzaeksia.plutus.theme.Palette
 import io.github.itzaeksia.plutus.theme.PlutusTheme
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Uses the real screens with made-up entries, and saves a picture of each to build/screens. Pop-ups with a
@@ -434,11 +438,98 @@ class ScreensTest {
 
     @Test
     fun `spending is listed by month and comes off what's left`() {
-        show(Palette.NIGHT) { SpendingScreen(bought, today, "GBP", {}, {}, {}) }
+        show(Palette.NIGHT) { SpendingScreen(bought, today, "GBP", {}, {}, {}, pay) }
         shoot("spending")
         compose.onNodeWithText("January 2027").assertIsDisplayed()
-        compose.onNodeWithText("£44.38").assertIsDisplayed()
+        // The pay period and the month both add up to it.
+        compose.onAllNodesWithText("£44.38").assertCountEquals(2)
+        compose.onNodeWithText("Next payday you'll see how this compares.").assertIsDisplayed()
         compose.onNodeWithText("December 2026").assertIsDisplayed()
+    }
+
+    @Test
+    fun `spending compares pay periods and shows refunds`() {
+        val more = bought + listOf(
+            SpendingWithPhotos(Spending(4, "Asda", 6_000, category = Category.GROCERIES, date = LocalDate.parse("2026-12-12"), addedAt = 1)),
+            SpendingWithPhotos(Spending(5, "Greggs", 100, category = Category.EATING_OUT, date = today, addedAt = 1, refund = true, refundOf = 2)),
+        )
+        show(Palette.NIGHT) { SpendingScreen(more, today, "GBP", {}, {}, {}, pay) }
+        shoot("spending-compare")
+        compose.onNodeWithText("£16.62 less than by day 7 last time").assertIsDisplayed()
+        compose.onNodeWithText("+£1.00").performScrollTo().assertExists()
+        compose.onNodeWithText("Refund, today").assertExists()
+    }
+
+    @Test
+    fun `savings show what cancelling did and could do`() {
+        val gone = entry(9, "Disney+", 899, "2026-01-05", Category.TV, status = Status.CANCELLED).let { it.copy(events = it.events + Event(91, 9, EventType.CANCELLED, LocalDate.parse("2026-10-01"))) }
+        val phone = sample[3].let { it.copy(item = it.item.copy(contractEnds = LocalDate.parse("2027-08-01"))) }
+        val all = listOf(gone, phone) + sample.filter { it.item.id != 4L }
+        show(Palette.NIGHT) { SavingsScreen(all, pay, today, "GBP", england, {}, {}) }
+        compose.onAllNodesWithText("£35.96").assertCountEquals(2)
+        compose.onNodeWithText("Netflix").performClick()
+        compose.onNodeWithText("Spotify").performClick()
+        shoot("savings")
+        compose.onNodeWithText("£299.76 a year").assertIsDisplayed()
+        compose.onNodeWithText("£24.98 a month, and £12.99 before you're next paid").assertIsDisplayed()
+        compose.onNodeWithText("Spotify").performClick()
+        compose.onNodeWithText("£155.88 a year").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("In contract until Sun 1 Aug, so leaving may cost you"))
+    }
+
+    @Test
+    fun `a bill can be shared`() {
+        var draft by mutableStateOf(Draft(name = "Spotify Family", amount = "20", schedule = ScheduleDraft(date = today)))
+        show(Palette.NIGHT) { EditScreen(draft, true, today, england, emptyList(), { draft = it }, {}, {}, null) }
+        compose.onNodeWithText("Income").assertDoesNotExist()
+        compose.onNodeWithText("I share the cost").performScrollTo().performClick()
+        compose.onNode(hasText("People, you included") and hasSetTextAction()).performScrollTo().performTextReplacement("4")
+        compose.onNodeWithText("Your share is £5.00").assertExists()
+        compose.onNodeWithText("£60.00 a year for you").assertExists()
+        compose.onNodeWithText("Only my share").performScrollTo().performClick()
+        shoot("share")
+        val item = draft.toItem(null)!!
+        assertEquals(4 to false, item.shareWays to item.paysAll)
+    }
+
+    @Test
+    fun `a shared bill says what you pay`() {
+        val shared = sample[4].let { it.copy(item = it.item.copy(shareWays = 3)) }
+        show(Palette.NIGHT) { DetailScreen(shared, today, england, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }) }
+        shoot("shared")
+        compose.onNodeWithText("Your share is £4.33. You pay it all and get the rest back.").assertIsDisplayed()
+        compose.onNodeWithText("£51.96 a year for you").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a receipt can be split and given a return date`() {
+        var draft by mutableStateOf(SpendingDraft(date = today, shop = "Tesco", amount = "40", category = Category.GROCERIES))
+        show(Palette.NIGHT) { ReceiptScreen(draft, true, Reading.IDLE, today, emptyList(), emptyList(), { null }, { draft = it }, {}, {}, {}, {}, {}, {}) }
+        compose.onNodeWithText("Split, return date or refund").performScrollTo().performClick()
+        compose.onNodeWithText("Split it").performScrollTo().performClick()
+        compose.onNode(hasText("Amount") and hasSetTextAction()).performScrollTo().performTextInput("15")
+        compose.onNodeWithText("£25.00 stays under Groceries").assertExists()
+        compose.onNodeWithText("28 days").performScrollTo().performClick()
+        compose.onNodeWithText("2 years").performScrollTo().performClick()
+        shoot("receipt-more")
+        assertEquals(null, draft.firstError)
+        assertEquals(LocalDate.parse("2027-02-11") to LocalDate.parse("2029-01-14"), draft.lastReturn to draft.warranty)
+        assertEquals(1_500L, draft.toSplits().single().amount)
+    }
+
+    @Test
+    fun `a saved receipt can be refunded or repeated`() {
+        val pressed = mutableListOf<String>()
+        val part = Spending(8, "Tesco", 1_000, category = Category.GROCERIES, date = today, addedAt = 1, refund = true, refundOf = 1)
+        val draft = SpendingDraft.from(bought[0].copy(photos = emptyList()))
+        show(Palette.NIGHT) {
+            ReceiptScreen(draft, false, Reading.IDLE, today, bought.map { it.spending } + part, emptyList(), { null }, {}, {}, {}, {}, {}, {}, {}, onRefund = { pressed += "refund" }, onRepeat = { pressed += "repeat" })
+        }
+        shoot("receipt-saved")
+        compose.onNodeWithText("£10.00 refunded so far").assertIsDisplayed()
+        compose.onNodeWithText("Got a refund").performClick()
+        compose.onNodeWithText("Make it repeat").performClick()
+        assertEquals(listOf("refund", "repeat"), pressed)
     }
 
     @Test

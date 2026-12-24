@@ -8,7 +8,7 @@ import java.time.YearMonth
 
 data class CategoryTotal(val category: Category, val monthly: Money, val yearly: Money, val count: Int)
 
-/** Everything paid in one currency. */
+/** Everything paid in one currency. Shared things count as your share. */
 data class CurrencyTotals(
     val currency: String,
     /** Every payment dated in this calendar month, already gone or not. */
@@ -27,7 +27,7 @@ fun totals(items: List<ItemWithEvents>, today: LocalDate, main: String, region: 
     val month = YearMonth.from(today)
     return items.groupBy { it.item.currency }.map { (currency, group) ->
         val payments = group.flatMap { entry ->
-            entry.payments(month.atDay(1), month.atEndOfMonth(), region)
+            entry.payments(month.atDay(1), month.atEndOfMonth(), region).map { it.copy(amount = entry.mine(it.amount!!)) }
         }
         val active = group.filter { it.item.status == Status.ACTIVE }
         CurrencyTotals(

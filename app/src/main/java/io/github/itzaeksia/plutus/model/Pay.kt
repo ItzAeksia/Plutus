@@ -11,6 +11,7 @@ import io.github.itzaeksia.plutus.money.Currencies
 import io.github.itzaeksia.plutus.money.Money
 import io.github.itzaeksia.plutus.money.sum
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** Somewhere pay comes from. The amount is only ever what was typed in; blank means unknown. */
 @Entity(tableName = "incomes")
@@ -88,7 +89,7 @@ data class LeftOver(
     val stillToCome: Money,
     /** Sources paid in this period with no amount entered, so not counted. */
     val uncounted: List<String>,
-    /** What's been spent in the period, already taken off. */
+    /** What's been spent in the period, less refunds, already taken off. */
     val spent: Money = Money.ZERO,
     /** Set when it starts from a typed balance rather than from payday. */
     val balanceDate: LocalDate?,
@@ -166,7 +167,7 @@ private fun leftOver(
         entry.payments(from, lastDay, region).filter { it.nominal !in gone }
     }.map { it.amount!! }.sum()
     // Something bought before a balance was typed has already left the account, so only later ones come off it.
-    val spent = spending.filter { it.currency == currency && it.date in from..lastDay && (typed == null || it.addedAt > typed.at) }.map { Money(it.amount) }.sum()
+    val spent = spending.filter { it.currency == currency && it.date in from..lastDay && (typed == null || it.addedAt > typed.at) }.map { it.net }.sum()
     return LeftOver(
         amount = (typed?.let { Money(it.amount) } ?: Money.ZERO) + known.map { it.second }.sum() - bills - spent,
         currency = currency,
@@ -176,4 +177,32 @@ private fun leftOver(
         uncounted = pay.filter { it.second.amount == null }.map { it.first }.distinct(),
         balanceDate = typed?.date,
     )
+}
+
+/** Spending since the last payday, beside the same number of days after the one before. */
+data class PeriodSpending(
+    val currency: String,
+    val since: LocalDate,
+    /** 1 on payday itself. */
+    val day: Int,
+    val spent: Money,
+    /** Null until there's spending from last time to compare with. */
+    val before: Money?,
+)
+
+fun periodSpending(incomes: List<IncomeWithChanges>, spending: List<Spending>, today: LocalDate, region: HolidayRegion): PeriodSpending? {
+    val main = mainSource(incomes) ?: return null
+    val currency = main.income.currency
+    val starts = main.paydays(today.minusMonths(26), today, region).filter { it.isPaid }.map { it.date }.distinct().takeLast(2)
+    val start = starts.lastOrNull() ?: return null
+    val days = ChronoUnit.DAYS.between(start, today)
+    val own = spending.filter { it.currency == currency }
+    fun between(from: LocalDate, to: LocalDate) = own.filter { it.date in from..to }.map { it.net }.sum()
+    val previous = starts.first().takeIf { starts.size == 2 }
+    val before = previous?.let { from ->
+        val to = minOf(from.plusDays(days), start.minusDays(1))
+        // Nothing entered by then means Plutus wasn't in use yet, not that nothing was spent.
+        if (own.any { it.date <= to }) between(from, to) else null
+    }
+    return PeriodSpending(currency, start, days.toInt() + 1, between(start, today), before)
 }
