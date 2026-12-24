@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ import io.github.itzaeksia.plutus.Data
 import io.github.itzaeksia.plutus.MainViewModel
 import io.github.itzaeksia.plutus.Screen
 import io.github.itzaeksia.plutus.data.Settings
+import io.github.itzaeksia.plutus.model.DayKind
 import io.github.itzaeksia.plutus.model.Draft
 import io.github.itzaeksia.plutus.model.ScheduleType
 import io.github.itzaeksia.plutus.theme.LocalShades
@@ -93,6 +95,26 @@ fun PlutusRoot(model: MainViewModel, settings: Settings) {
             Toast.makeText(context, "No camera app found. Choose a photo instead", Toast.LENGTH_LONG).show()
         }
     }
+    // The camera waits for the data, and for the lock.
+    LaunchedEffect(model.wantsSnap, model.data, model.locked) { if (model.wantsSnap && model.data == Data.READY && !model.locked && model.takeSnap()) snap() }
+    var toSave by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val (password, withPhotos) = toSave ?: return@rememberLauncherForActivityResult
+        toSave = null
+        if (uri != null) model.saveBackup(uri, password, withPhotos)
+    }
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) model.chooseBackup(it) }
+    val saveBills = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { if (it != null) model.export(it, bills = true) }
+    val saveSpending = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { if (it != null) model.export(it, bills = false) }
+    val pickBank = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) model.readBank(it) }
+    val files = Files(
+        // Phones disagree about what kind of file a CSV is, so any can be picked.
+        onSave = { password, withPhotos -> toSave = password to withPhotos; saveBackup.launch("Plutus ${model.today}.plutus") },
+        onChoose = { pickBackup.launch(arrayOf("*/*")) },
+        onBills = { saveBills.launch("Plutus bills ${model.today}.csv") },
+        onSpending = { saveSpending.launch("Plutus spending ${model.today}.csv") },
+        onBank = { pickBank.launch(arrayOf("*/*")) },
+    )
     val choose = { chooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     Box(Modifier.fillMaxSize().background(shades.bg).displayCutoutPadding()) {
         when (model.data) {
@@ -104,14 +126,18 @@ fun PlutusRoot(model: MainViewModel, settings: Settings) {
                     targetState = model.screen,
                     transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
                     label = "screen",
-                ) { screen -> Page(screen, model, settings, fixes, snap, choose) { openLink(context, it) } }
+                ) { screen -> Page(screen, model, settings, fixes, files, snap, choose) { openLink(context, it) } }
             }
         }
     }
 }
 
+/** The phone's own pages for saving and choosing files. */
+private class Files(val onSave: (String, Boolean) -> Unit, val onChoose: () -> Unit, val onBills: () -> Unit, val onSpending: () -> Unit, val onBank: () -> Unit)
+
 @Composable
-private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes: Fixes, onSnap: () -> Unit, onChoose: () -> Unit, onLink: (String) -> Unit) {
+private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes: Fixes, files: Files, onSnap: () -> Unit, onChoose: () -> Unit, onLink: (String) -> Unit) {
+    val context = LocalContext.current
     when (screen) {
         Screen.Home, Screen.Everything -> Tabs(screen, model::showTab, model::add) { space ->
             if (screen == Screen.Home) {
@@ -130,6 +156,7 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
                     spending = model.spending,
                     onSpending = { model.open(Screen.SpendingList) },
                     onReceipt = model::editReceipt,
+                    onCalendar = { model.open(Screen.Calendar) },
                     onNoReminders = { model.changeSettings { it.copy(remindersOffered = true) } },
                 )
             } else {
@@ -170,6 +197,7 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
                 usualReminders = settings.remind,
                 exactAllowed = model.health.exact,
                 onAllowExact = fixes.exact,
+                onBank = if (model.canSwitchAdding) model::openBank else null,
             )
         }
         Screen.SettingsPage -> SettingsScreen(
@@ -180,7 +208,20 @@ private fun Page(screen: Screen, model: MainViewModel, settings: Settings, fixes
             onCards = { model.open(Screen.Cards) },
             remindersOk = model.health.notifications,
             onLink = onLink,
+            onData = model::openYourData,
+            onLock = { on ->
+                if (on && !model.canLock) Toast.makeText(context, "Set a PIN, pattern or password on your phone first", Toast.LENGTH_LONG).show()
+                else model.changeSettings { it.copy(lock = on) }
+            },
         )
+        Screen.Calendar -> CalendarScreen(
+            model.items, model.incomes, model.cards, remember(model.spending) { model.spending.map { it.spending } }, model.today, settings.currency, settings.region, model::back,
+        ) { entry ->
+            val bought = model.spending.firstOrNull { it.spending.id == entry.spendingId }
+            if (bought != null) model.editReceipt(bought) else entry.itemId?.let { model.open(Screen.Detail(it)) } ?: model.open(if (entry.kind == DayKind.IN) Screen.Pay else Screen.Cards)
+        }
+        Screen.YourData -> DataScreen(model.dataNews, model.chosenBackup?.second, files.onSave, files.onChoose, model::restore, files.onBills, files.onSpending, model::openBank, model::back)
+        Screen.Bank -> BankScreen(model.bank, model.bankFailed, model.today, files.onBank, model::changeBank, model::addFromBank, model::back)
         Screen.Receipt -> model.receipt?.let { draft ->
             ReceiptScreen(
                 draft, model.receiptChanged, model.reading, model.today,

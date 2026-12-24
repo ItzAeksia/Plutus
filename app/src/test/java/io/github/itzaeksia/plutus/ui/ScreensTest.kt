@@ -12,13 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,7 +24,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.itzaeksia.plutus.Screen
 import io.github.itzaeksia.plutus.data.ReadingFont
@@ -63,6 +63,16 @@ import io.github.itzaeksia.plutus.remind.Health
 import io.github.itzaeksia.plutus.theme.LocalShades
 import io.github.itzaeksia.plutus.theme.Palette
 import io.github.itzaeksia.plutus.theme.PlutusTheme
+import io.github.itzaeksia.plutus.bank.BankFile
+import io.github.itzaeksia.plutus.bank.Columns
+import io.github.itzaeksia.plutus.bank.Found
+import io.github.itzaeksia.plutus.bank.findRepeats
+import io.github.itzaeksia.plutus.model.DayEntry
+import io.github.itzaeksia.plutus.model.widgetState
+import io.github.itzaeksia.plutus.widget.PlutusWidget
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -530,6 +540,100 @@ class ScreensTest {
         compose.onNodeWithText("Got a refund").performClick()
         compose.onNodeWithText("Make it repeat").performClick()
         assertEquals(listOf("refund", "repeat"), pressed)
+    }
+
+    @Test
+    fun `the calendar shows a month and opens a day`() {
+        var opened: DayEntry? = null
+        show(Palette.NIGHT) { CalendarScreen(sample, pay, listOf(PayCard(1, "Monzo card", LocalDate.parse("2027-01-31"))), bought.map { it.spending }, today, "GBP", england, {}) { opened = it } }
+        shoot("calendar")
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+        // Netflix goes out and Tesco was bought today.
+        compose.onNodeWithText("Netflix").performScrollTo().performClick()
+        assertEquals(5L, opened?.itemId)
+        compose.onNodeWithContentDescription("Monday 25 January, School").performScrollTo().performClick()
+        compose.onNodeWithText("+£380.00").assertExists()
+        compose.onNodeWithContentDescription("Month after").performScrollTo().performClick()
+        compose.onNodeWithText("February 2027").assertExists()
+        compose.onNodeWithText("Today").performClick()
+        compose.onNodeWithText("January 2027").assertExists()
+    }
+
+    @Test
+    fun `a backup needs a password typed twice`() {
+        val saved = mutableListOf<Pair<String, Boolean>>()
+        show(Palette.NIGHT) { DataScreen(null, null, { password, photos -> saved += password to photos }, {}, {}, {}, {}, {}, {}) }
+        shoot("data")
+        val save = compose.onNodeWithText("Save a backup")
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("short")
+        save.performScrollTo().performClick()
+        compose.onNodeWithText("Use at least 8 characters").assertExists()
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput(" but longer")
+        save.performScrollTo().performClick()
+        compose.onNodeWithText("The two don't match").assertExists()
+        assertEquals(emptyList(), saved)
+        compose.onNode(hasText("Password again") and hasSetTextAction()).performTextInput("short but longer")
+        compose.onNodeWithText("Include receipt photos").performScrollTo().performClick()
+        save.performScrollTo().performClick()
+        assertEquals(1, saved.size)
+        assertEquals(false, saved.single().second)
+    }
+
+    private fun bankLook(text: String): BankLook {
+        val rows = BankFile.rows(text)
+        val columns = BankFile.columns(rows)
+        val lines = BankFile.lines(rows, columns ?: Columns(0, 1, 2), "GBP")
+        val gone = entry(9, "Disney+", 899, "2026-01-05", Category.TV, status = Status.CANCELLED).let { it.copy(events = it.events + Event(91, 9, EventType.CANCELLED, LocalDate.parse("2026-09-01"))) }
+        return BankLook(rows, columns ?: Columns(0, 1, 2), columns != null, lines, findRepeats(lines, sample + gone, england))
+    }
+
+    @Test
+    fun `a bank file lists what repeats and adds what's ticked`() {
+        val file = "Date,Description,Amount\n" + (8..12).joinToString("") { month ->
+            "05/%1$02d/2026,DISNEYPLUS,-8.99\n10/%1$02d/2026,NETFLIX.COM,-12.99\n12/%1$02d/2026,AMZNPRIME*AB123,-8.99\n15/%1$02d/2026,THAMES WATER,-%2${'$'}d.10\n20/%1$02d/2026,J SMITH SO,-50.00\n".format(month, 30 + month)
+        }
+        var added = emptyList<Found>()
+        show(Palette.NIGHT) { BankScreen(bankLook(file), false, today, {}, {}, { added = it }, {}) }
+        compose.onNodeWithText("Already in Plutus: Netflix").assertIsDisplayed()
+        compose.onNodeWithText("You marked this cancelled, but it was still charged on Sat 5 Dec 2026").assertIsDisplayed()
+        compose.onNodeWithText("Tick the 3 likely ones").performClick()
+        shoot("bank")
+        compose.onNodeWithText("J Smith").performScrollTo().performClick()
+        compose.onNodeWithText("Add 2").performClick()
+        assertEquals(setOf("Amazon Prime", "Thames Water"), added.map { it.payee.name }.toSet())
+    }
+
+    @Test
+    fun `a bank file nobody has seen can be put right`() {
+        var columns: Columns? = null
+        show(Palette.NIGHT) { BankScreen(bankLook("Wann;Wer;Was\nx;y;z\n"), false, today, {}, { columns = it }, {}, {}) }
+        shoot("bank-fix")
+        compose.onNodeWithText("Plutus couldn't work this file out. Pick the right columns below.").assertIsDisplayed()
+        compose.onNodeWithText("Month comes first").performClick()
+        assertEquals(true, columns?.monthFirst)
+    }
+
+    @Test
+    fun `the lock hides everything`() {
+        show(Palette.NIGHT) { LockPage {} }
+        shoot("lock")
+        compose.onNodeWithText("Unlock").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the widget draws in the theme's colours, and hides amounts`() {
+        val state = widgetState(sample, pay, null, bought.map { it.spending }, today, "GBP", england)
+        compose.setContent {
+            androidx.compose.foundation.layout.Column {
+                for ((palette, hidden) in listOf(Palette.NIGHT to false, Palette.NIGHT to true, Palette.LIGHT to false, Palette.POSEIDON to false)) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { context -> android.widget.FrameLayout(context).also { it.addView(PlutusWidget.views(context, if (hidden) state.hidden() else state, palette, hidden).apply(context, it)) } },
+                        modifier = Modifier.padding(10.dp).size(330.dp, 130.dp),
+                    )
+                }
+            }
+        }
+        shoot("widget")
     }
 
     @Test

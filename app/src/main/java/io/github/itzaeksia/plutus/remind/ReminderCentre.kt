@@ -26,15 +26,16 @@ import io.github.itzaeksia.plutus.model.Snooze
 import io.github.itzaeksia.plutus.model.Status
 import io.github.itzaeksia.plutus.model.reminders
 import io.github.itzaeksia.plutus.model.snoozeUntil
+import io.github.itzaeksia.plutus.widget.PlutusWidget
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 
 /** What stands between a reminder and the person, as Android sees it. */
 data class Health(val notifications: Boolean = true, val exact: Boolean = true, val battery: Boolean = true) {
@@ -94,6 +95,8 @@ class ReminderCentre(private val app: PlutusApp) {
 
             setAlarm(coming.minOfOrNull { it.at } ?: now.plusDays(LOOK_AHEAD / 2), exact = false)
             setAlarm(coming.filter { it.loud }.minOfOrNull { it.at }, exact = true)
+            // The same things change both.
+            PlutusWidget.draw(app)
         }
     }
 

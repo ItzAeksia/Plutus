@@ -70,6 +70,8 @@ fun SettingsScreen(
     onCards: () -> Unit,
     remindersOk: Boolean,
     onLink: (String) -> Unit,
+    onData: () -> Unit = {},
+    onLock: (Boolean) -> Unit = {},
 ) {
     val shades = LocalShades.current
     var pickingCurrency by rememberSaveable { mutableStateOf(false) }
@@ -85,8 +87,11 @@ fun SettingsScreen(
             SettingRow("Income", if (incomes.isEmpty()) "Add when you're paid" else incomes.joinToString(", ") { it.income.name }, onClick = onPay)
             SettingRow("Reminders", if (remindersOk) RemindRule.describe(RemindRule.days(settings.remind, RemindRule.NONE)) + " at ${settings.remindTime}" else "Something needs turning on", onClick = onReminders)
             SettingRow("Cards", "See what stops when one runs out", onClick = onCards)
+            SettingRow("Your data", "Backup, bank files and spreadsheets", onClick = onData)
             SettingRow("Main currency", "Shown first, and used for anything new", settings.currency) { pickingCurrency = true }
 
+            SwitchRow("Lock Plutus", "Asks for your fingerprint, face or phone PIN, after a minute away", settings.lock, onLock)
+            SwitchRow("Hide amounts on the widget", "Tap the widget to show them for a minute", settings.widgetHides) { on -> onChange { it.copy(widgetHides = on) } }
             SwitchRow("Keep receipt photos", "Encrypted on this phone. You can choose for each receipt too.", settings.keepPhotos) { on -> onChange { it.copy(keepPhotos = on) } }
 
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

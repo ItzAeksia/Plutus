@@ -59,9 +59,19 @@ class Photos(private val context: Context) {
         null
     }
 
-    fun delete(photo: Photo) {
-        store.delete(photo.file)
+    /** The picture itself, for a backup. */
+    fun raw(photo: Photo): ByteArray? = try {
+        store.readAll(photo.file, photo.key)
+    } catch (e: Exception) {
+        null
     }
+
+    /** One from a backup, stored under a new key. */
+    fun put(picture: ByteArray): Photo = store.write(ByteArrayInputStream(picture)).let { Photo(it.id, it.key) }
+
+    fun forget(photos: Collection<Photo>) = forgetFiles(photos.map { it.file })
+
+    fun forgetFiles(files: Collection<String>) = files.forEach { store.delete(it) }
 
     /** Snaps aren't encrypted until they're brought in, so none are left lying about. */
     fun dropSnaps() {

@@ -10,7 +10,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 > Get the APK from [Releases](https://github.com/ItzAeksia/Plutus/releases).
 >
-> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals, paydays, reminders, receipts, shared costs and savings. A bank CSV reader, a calendar and backup come next.
+> **Early version.** Plutus is being built in stages. This one covers subscriptions, bills, totals, paydays, reminders, receipts, shared costs, savings, bank files, a calendar, a widget, an app lock and backup. Next is polish for 1.0.
 
 ## What it does now
 
@@ -55,6 +55,24 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - Spending is listed by month, with where it went, and comes off what's left before payday
 - Photos are kept encrypted, or deleted once saved if you prefer
 
+**Bank files**
+
+- Choose a CSV file from your bank, and Plutus finds payments that repeat. Tick the ones to add
+- Works out the columns, dates and signs by itself, so it isn't limited to a list of banks. If it gets one wrong, you can correct it
+- Tells you if something you marked cancelled is still being charged
+- The file is read on your phone and not kept
+
+**Calendar, widget and lock**
+
+- A month at a time, with bills, paydays, spending, trial ends, contract dates and return dates
+- A home screen widget with what's leaving before payday, the next payment and a button to snap a receipt. It can hide amounts until you tap it
+- Lock Plutus with your fingerprint, face or phone PIN
+
+**Backup**
+
+- One file, locked with your password, with or without receipt photos. Put it back on any phone
+- Bills and spending as CSV files for a spreadsheet
+
 **Savings**
 
 - Tick some subscriptions and bills to see what cancelling them would save, before payday, a month and a year. Nothing is cancelled
@@ -86,13 +104,17 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 - Plutus doesn't have Android's internet permission, so it can't send your data anywhere. You can check this in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml). Links you add open in your browser.
 - Your entries are kept in an encrypted database (SQLCipher). Its key is locked by your phone's own key store and can't leave the phone.
 - Receipt photos are shrunk, stripped of where and when they were taken, and encrypted. The original stays wherever you chose it from.
+- Backups are encrypted with AES-256, using a key made from your password (PBKDF2, 600,000 rounds). Spreadsheet files aren't encrypted.
+- The app lock uses your phone's own unlock screen, so Plutus never sees your fingerprint or PIN. It keeps out someone holding your unlocked phone. The data is encrypted whether or not it's on.
 - Your phone's own camera app takes the picture, so Plutus doesn't ask for the camera.
 - It asks to show notifications, to set reminders again after a restart, and, for the free trial alarm, to use exact alarms. Names and amounts stay off the lock screen if your phone hides sensitive notifications.
-- Nothing goes to cloud backup, and nothing is copied when you switch phones.
+- Nothing goes to cloud backup, and nothing is copied when you switch phones. Use a backup for that.
 
 ## Good to know
 
-- **There's no backup yet.** Uninstalling Plutus or losing your phone loses your entries. A password-protected backup is planned.
+- **Make a backup.** Uninstalling Plutus or losing your phone loses your entries. Backups aren't automatic, and there's no way into one without its password.
+- Bank layouts were tested with made-up files in the styles UK banks use, not real statements. Check the first few lines it shows you. Some banks only offer PDF, which Plutus can't read.
+- On Android 12 and older, turning on the app lock also blocks screenshots of Plutus.
 - Cancelling something in Plutus only changes Plutus. You still need to cancel with the company.
 - Ordinary reminders can be a little late, because Android bundles them to save battery. The free trial alarm is exact, if you allow it.
 - Some phones, Samsung included, put apps to sleep if you don't open them often. **Settings > Reminders** says if yours might, and how to stop it.
@@ -109,7 +131,7 @@ Plutus is named after the Greek god of wealth. The icon is the letter pi, the fi
 
 ## Coming next
 
-1. Finding subscriptions in a bank CSV, a calendar, a widget, fingerprint lock and backup
+1. Polish, a smaller download, and version 1.0
 
 ## Build it yourself
 

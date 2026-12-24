@@ -90,6 +90,7 @@ fun HomeScreen(
     spending: List<SpendingWithPhotos> = emptyList(),
     onSpending: () -> Unit = {},
     onReceipt: (SpendingWithPhotos) -> Unit = {},
+    onCalendar: () -> Unit = {},
 ) {
     val shades = LocalShades.current
     val all = remember(items, today, mainCurrency, region) { totals(items, today, mainCurrency, region) }
@@ -108,6 +109,7 @@ fun HomeScreen(
         item {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Plutus", Modifier.weight(1f).semantics { heading() }, color = shades.text, style = MaterialTheme.typography.headlineLarge)
+                RoundButton(Glyph.CALENDAR, "Calendar", onClick = onCalendar)
                 RoundButton(Glyph.SETTINGS, "Settings", onClick = onSettings)
             }
         }

@@ -10,7 +10,13 @@ import android.net.Uri
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.itzaeksia.plutus.data.Backup
+import io.github.itzaeksia.plutus.model.Category
+import io.github.itzaeksia.plutus.model.Spending
 import io.github.itzaeksia.plutus.receipt.Read
+import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,8 +24,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.time.LocalDate
 
 /** A made-up receipt all the way through: saved as a photo, brought in, encrypted and read by the real networks. */
 @RunWith(AndroidJUnit4::class)
@@ -77,6 +81,23 @@ class ReceiptPhotoTest {
         val picture = app.photos.open(photo)!!
         assertEquals(1100, picture.width)
         assertEquals(565L, app.photos.read(listOf(photo), today) { true }.total?.value?.pence)
+    }
+
+    /** With the phone's own key store and encrypted database, which the other backup tests don't have. */
+    @Test
+    fun aBackupComesBackOnTheRealDatabase() = kotlinx.coroutines.runBlocking {
+        val dao = app.holder.open()!!.spending()
+        val photo = app.photos.put(byteArrayOf(1, 2, 3))
+        dao.save(Spending(shop = "Backed up", amount = 1, category = Category.OTHER, date = today), listOf(photo))
+        val backup = Backup(app.holder.open()!!, app.photos, app.settings)
+        val started = System.currentTimeMillis()
+        val saved = java.io.ByteArrayOutputStream().also { backup.save(it, "a password", withPhotos = true) }.toByteArray()
+        Log.i("Plutus", "Saved a backup in ${System.currentTimeMillis() - started} ms")
+        dao.watchAll().first().forEach { dao.delete(it.spending.id) }
+        backup.restore({ saved.inputStream() }, "a password")
+        val bought = dao.watchAll().first().single { it.spending.shop == "Backed up" }
+        org.junit.Assert.assertArrayEquals(byteArrayOf(1, 2, 3), app.photos.raw(bought.photos.single()))
+        dao.delete(bought.spending.id)
     }
 
     @Test

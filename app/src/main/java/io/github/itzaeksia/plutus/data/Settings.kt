@@ -29,6 +29,10 @@ data class Settings(
     /** Whether the offer to turn on notifications has been closed. */
     val remindersOffered: Boolean = false,
     val keepPhotos: Boolean = true,
+    /** Asks for a fingerprint, face or phone PIN to open the app. */
+    val lock: Boolean = false,
+    /** Whether the widget hides amounts until it's tapped. */
+    val widgetHides: Boolean = false,
 ) {
     val remindTime: LocalTime get() = LocalTime.of(remindAt / 60, remindAt % 60)
 
@@ -57,7 +61,38 @@ class SettingsStore(context: Context) {
             .putInt("remindAt", new.remindAt)
             .putBoolean("remindersOffered", new.remindersOffered)
             .putBoolean("keepPhotos", new.keepPhotos)
+            .putBoolean("lock", new.lock)
+            .putBoolean("widgetHides", new.widgetHides)
             .apply()
+    }
+
+    /** For a backup. The lock belongs to this phone, and so does whether it has asked about notifications. */
+    fun export(): Map<String, Any?> {
+        change { it }
+        return prefs.all.filterKeys { it !in STAYS }
+    }
+
+    /** Anything missing, or of the wrong kind, is left as it is. */
+    fun restore(saved: Map<String, Any>) {
+        // Writes every setting first, so each has a kind to check against.
+        change { it }
+        val now = prefs.all
+        val edit = prefs.edit()
+        for ((name, value) in saved) {
+            if (name in STAYS) continue
+            when (now[name]) {
+                is Boolean -> (value as? Boolean)?.let { edit.putBoolean(name, it) }
+                is Int -> (value as? Number)?.let { edit.putInt(name, it.toInt()) }
+                is Float -> (value as? Number)?.let { edit.putFloat(name, it.toFloat()) }
+                is String -> (value as? String)?.let { edit.putString(name, it) }
+            }
+        }
+        edit.commit()
+        state.value = load()
+    }
+
+    private companion object {
+        val STAYS = setOf("lock", "remindersOffered")
     }
 
     private fun load(): Settings {
@@ -75,6 +110,8 @@ class SettingsStore(context: Context) {
             remindAt = prefs.getInt("remindAt", base.remindAt).coerceIn(0, 24 * 60 - 1),
             remindersOffered = prefs.getBoolean("remindersOffered", false),
             keepPhotos = prefs.getBoolean("keepPhotos", true),
+            lock = prefs.getBoolean("lock", false),
+            widgetHides = prefs.getBoolean("widgetHides", false),
         )
     }
 }

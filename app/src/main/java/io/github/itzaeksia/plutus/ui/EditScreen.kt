@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.plutus.model.Adding
 import io.github.itzaeksia.plutus.model.Category
@@ -78,6 +80,7 @@ fun EditScreen(
     usualReminders: String = "1",
     exactAllowed: Boolean = true,
     onAllowExact: () -> Unit = {},
+    onBank: (() -> Unit)? = null,
 ) {
     val shades = LocalShades.current
     var tried by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +100,7 @@ fun EditScreen(
             if (draft.id == 0L && onTab != null) AddTabs(if (draft.kind == Kind.BILL) Adding.BILL else Adding.SUBSCRIPTION, onTab)
             else Switcher(Kind.entries.map { it to it.label }, draft.kind, Modifier.fillMaxWidth()) { onChange(draft.copy(kind = it)) }
 
+            if (draft.id == 0L && onBank != null && draft.name.isEmpty()) QuietButton("Find them in a bank file", Modifier.fillMaxWidth(), Glyph.CARD, onClick = onBank)
             Column {
                 Field("Name", draft.name, { onChange(draft.copy(name = it)) }, error = draft.nameError.takeIf { tried }, capitals = KeyboardCapitalization.Words)
                 val suggestions = remember(draft.name) { Services.suggest(draft.name) }
@@ -262,6 +266,8 @@ fun Field(
     lines: Int = 1,
     /** Something to check, shown in yellow. */
     warn: String? = null,
+    /** Shown as dots. */
+    secret: Boolean = false,
 ) {
     val shades = LocalShades.current
     val below = error ?: warn ?: hint
@@ -276,7 +282,8 @@ fun Field(
         minLines = lines,
         textStyle = MaterialTheme.typography.bodyLarge,
         shape = TileShape,
-        keyboardOptions = KeyboardOptions(capitalization = capitals, keyboardType = keyboard, imeAction = if (lines == 1) ImeAction.Next else ImeAction.Default),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(capitalization = capitals, keyboardType = if (secret) KeyboardType.Password else keyboard, imeAction = if (lines == 1) ImeAction.Next else ImeAction.Default),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = shades.bg, unfocusedContainerColor = shades.bg, errorContainerColor = shades.bg,
             unfocusedBorderColor = if (warn != null) shades.warn else shades.line,

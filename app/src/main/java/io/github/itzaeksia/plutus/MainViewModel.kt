@@ -1,16 +1,27 @@
 package io.github.itzaeksia.plutus
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.itzaeksia.plutus.bank.BankFile
+import io.github.itzaeksia.plutus.bank.Columns
+import io.github.itzaeksia.plutus.bank.Export
+import io.github.itzaeksia.plutus.bank.Found
+import io.github.itzaeksia.plutus.bank.findRepeats
+import io.github.itzaeksia.plutus.data.Backup
 import io.github.itzaeksia.plutus.data.CardDao
 import io.github.itzaeksia.plutus.data.ItemDao
+import io.github.itzaeksia.plutus.data.NewerBackupException
 import io.github.itzaeksia.plutus.data.PayDao
 import io.github.itzaeksia.plutus.data.PlutusDatabase
 import io.github.itzaeksia.plutus.data.Settings
@@ -36,8 +47,15 @@ import io.github.itzaeksia.plutus.model.WeekendRule
 import io.github.itzaeksia.plutus.model.filledIn
 import io.github.itzaeksia.plutus.model.withoutRead
 import io.github.itzaeksia.plutus.remind.Health
+import io.github.itzaeksia.plutus.security.DamagedBackupException
+import io.github.itzaeksia.plutus.security.PasswordBox
+import io.github.itzaeksia.plutus.security.WrongPasswordException
+import io.github.itzaeksia.plutus.ui.BankLook
+import io.github.itzaeksia.plutus.ui.DataNews
 import io.github.itzaeksia.plutus.ui.Reading
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +79,9 @@ sealed interface Screen {
     data object Receipt : Screen
     data object SpendingList : Screen
     data object Savings : Screen
+    data object Calendar : Screen
+    data object YourData : Screen
+    data object Bank : Screen
 }
 
 enum class Data { LOADING, READY, UNREADABLE }
@@ -159,6 +180,195 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { app.reminders.check() }
     }
 
+    // ---- App lock ----
+
+    private val keyguard = app.getSystemService(KeyguardManager::class.java)
+    private var leftAt: Long? = null
+
+    /** Without a PIN on the phone there's nothing to ask for, and locking would shut the person out for good. */
+    val canLock: Boolean get() = keyguard.isDeviceSecure
+
+    var locked by mutableStateOf(settings.value.lock && canLock)
+        private set
+
+    /** Asks by itself once each time it locks. After that there's a button, or saying no would only bring it back. */
+    private var askByItself = locked
+
+    fun shouldAsk(): Boolean = (locked && askByItself).also { askByItself = false }
+
+    fun left() {
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    fun returned() {
+        val away = leftAt?.let { SystemClock.elapsedRealtime() - it } ?: return
+        if (away < LOCK_AFTER || !settings.value.lock || !canLock) return
+        locked = true
+        askByItself = true
+    }
+
+    fun unlock() {
+        locked = false
+        leftAt = null
+    }
+
+    /** Set by the widget's camera button, until the camera can open. */
+    var wantsSnap by mutableStateOf(false)
+        private set
+
+    fun askToSnap() {
+        wantsSnap = true
+    }
+
+    /** Opens an empty receipt for the photo. False if a form is already open, which matters more. */
+    fun takeSnap(): Boolean {
+        wantsSnap = false
+        if (screen == Screen.Edit || screen == Screen.EditPay) return false
+        if (screen != Screen.Receipt) addReceipt()
+        return true
+    }
+
+    // ---- Backup, spreadsheets and bank files ----
+
+    var dataNews by mutableStateOf<DataNews?>(null)
+        private set
+    var chosenBackup by mutableStateOf<Pair<Uri, String>?>(null)
+        private set
+
+    private fun work(start: String, job: suspend (PlutusDatabase) -> String) {
+        val opened = database ?: return
+        if (dataNews?.working == true) return
+        dataNews = DataNews(start, working = true)
+        viewModelScope.launch {
+            dataNews = try {
+                DataNews(withContext(Dispatchers.IO) { job(opened) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: WrongPasswordException) {
+                DataNews("That's not the password for this backup. Nothing was changed.", good = false)
+            } catch (e: DamagedBackupException) {
+                DataNews("That isn't a Plutus backup, or it's damaged. Nothing was changed.", good = false)
+            } catch (e: NewerBackupException) {
+                DataNews("That backup was made by a newer Plutus. Update this one first. Nothing was changed.", good = false)
+            } catch (e: Exception) {
+                DataNews("That didn't work. Check there's enough space, then try again.", good = false)
+            }
+        }
+    }
+
+    fun openYourData() {
+        dataNews = null
+        chosenBackup = null
+        open(Screen.YourData)
+    }
+
+    fun saveBackup(to: Uri, password: String, withPhotos: Boolean) = work("Saving your backup") { opened ->
+        val files = app.contentResolver
+        val box = PasswordBox()
+        try {
+            files.openOutputStream(to, "wt")!!.buffered().use { Backup(opened, app.photos, app.settings, box).save(it, password, withPhotos) }
+            // Read back from where it was put, so "saved" means it will open again.
+            files.openInputStream(to)!!.buffered().use { box.verify(it, password) }
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(files, to) }
+            throw IOException(e)
+        }
+        "Backup saved and checked"
+    }
+
+    fun chooseBackup(uri: Uri) {
+        chosenBackup = uri to (nameOf(uri) ?: "Backup")
+        dataNews = null
+    }
+
+    fun restore(password: String) {
+        val (uri, _) = chosenBackup ?: return
+        work("Checking the backup, then putting it back") { opened ->
+            Backup(opened, app.photos, app.settings).restore({ app.contentResolver.openInputStream(uri) ?: throw IOException() }, password)
+            withContext(Dispatchers.Main) { chosenBackup = null }
+            app.reminders.check()
+            "Your backup is back"
+        }
+    }
+
+    fun export(to: Uri, bills: Boolean) = work("Saving") {
+        val text = if (bills) Export.bills(items, today, settings.value.region) else Export.spending(spending)
+        app.contentResolver.openOutputStream(to, "wt")!!.use { it.write(text.toByteArray()) }
+        "Saved"
+    }
+
+    private fun nameOf(uri: Uri): String? = try {
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: Exception) {
+        null
+    }
+
+    var bank by mutableStateOf<BankLook?>(null)
+        private set
+    var bankFailed by mutableStateOf(false)
+        private set
+
+    fun openBank() {
+        bank = null
+        bankFailed = false
+        open(Screen.Bank)
+    }
+
+    fun readBank(uri: Uri) {
+        viewModelScope.launch {
+            val look = try {
+                withContext(Dispatchers.IO) {
+                    val bytes = app.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            out.write(buffer, 0, n)
+                            if (out.size() > LARGEST_STATEMENT) throw IOException("Too large")
+                        }
+                        out.toByteArray()
+                    } ?: throw IOException()
+                    val rows = BankFile.rows(BankFile.decode(bytes))
+                    val columns = BankFile.columns(rows)
+                    // Something with columns can still be put right by hand. Anything else isn't a CSV file.
+                    if (columns == null && rows.none { it.size >= 3 }) null else look(rows, columns ?: Columns(0, 1, 2), columns != null)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            bank = look
+            bankFailed = look == null
+        }
+    }
+
+    private fun look(rows: List<List<String>>, columns: Columns, understood: Boolean): BankLook {
+        val lines = BankFile.lines(rows, columns, settings.value.currency)
+        return BankLook(rows, columns, understood, lines, findRepeats(lines, items, settings.value.region))
+    }
+
+    fun changeBank(columns: Columns) {
+        val now = bank ?: return
+        viewModelScope.launch { bank = withContext(Dispatchers.Default) { look(now.rows, columns, now.understood) } }
+    }
+
+    fun addFromBank(found: List<Found>) {
+        val dao = database?.items() ?: return
+        if (saving) return
+        saving = true
+        viewModelScope.launch {
+            try {
+                for (one in found) one.toDraft().toItem(null)?.let { dao.add(it, today) }
+                bank = null
+                showTab(Screen.Everything)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     private var asked: Long? = null
     private var askedSpending = false
 
@@ -195,6 +405,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun back() {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (Screen.Bank !in stack) bank = null
     }
 
     private fun blank() = Draft(schedule = ScheduleDraft(date = today), currency = settings.value.currency)
@@ -495,5 +706,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val MOST_PHOTOS = 6
+        const val LOCK_AFTER = 60_000L
+        const val LARGEST_STATEMENT = 20 * 1024 * 1024
     }
 }
