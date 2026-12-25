@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.RepeatTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:14.271Z" hostname="runnervmee2he" time="0.619">
+  <properties/>
+  <testcase name="labels and limits" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.001"/>
+  <testcase name="a year is 52 weeks or 12 months" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.0"/>
+  <testcase name="the 31st uses the last day of short months and then comes back" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.0"/>
+  <testcase name="29 February yearly lands on the 28th until the next leap year" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.0"/>
+  <testcase name="dates run back before the anchor unless it was the first payment" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.0"/>
+  <testcase name="the next date is always right, checked day by day" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.615"/>
+  <testcase name="a payment due today is the next payment" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.001"/>
+  <testcase name="4-weekly carries across years" classname="io.github.itzaeksia.plutus.model.RepeatTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.WidgetStateTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.113Z" hostname="runnervmee2he" time="0.003">
+  <properties/>
+  <testcase name="on payday it looks to the next one" classname="io.github.itzaeksia.plutus.model.WidgetStateTest" time="0.001"/>
+  <testcase name="hiding leaves no amount anywhere" classname="io.github.itzaeksia.plutus.model.WidgetStateTest" time="0.001"/>
+  <testcase name="it leads with payday, then the month, then an invitation" classname="io.github.itzaeksia.plutus.model.WidgetStateTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.TotalsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.108Z" hostname="runnervmee2he" time="0.002">
+  <properties/>
+  <testcase name="nothing added means no totals" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.0"/>
+  <testcase name="payments missed while paused stay missed after resuming" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.001"/>
+  <testcase name="pausing and resuming on the same day changes nothing" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.0"/>
+  <testcase name="this month splits into gone and still to leave" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.0"/>
+  <testcase name="currencies are never added together" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.001"/>
+  <testcase name="categories add up to the total, largest first" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.0"/>
+  <testcase name="weekly payments are all counted, and yearly ones only in their month" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.0"/>
+  <testcase name="cancelling keeps what already left this month" classname="io.github.itzaeksia.plutus.model.TotalsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

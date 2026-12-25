@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.bank.RepeatsTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:05.869Z" hostname="runnervmee2he" time="0.097">
+  <properties/>
+  <testcase name="a price rise is one subscription at the new price" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.01"/>
+  <testcase name="an energy bill that changes is found but marked" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.005"/>
+  <testcase name="an empty statement finds nothing" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.0"/>
+  <testcase name="names are cleaned up however the bank writes them" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.011"/>
+  <testcase name="shopping isn't a subscription" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.008"/>
+  <testcase name="other rhythms" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.008"/>
+  <testcase name="what's already in Plutus is left out, unless it was cancelled and still charges" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.024"/>
+  <testcase name="weekends and bank holidays don't hide the real day" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.006"/>
+  <testcase name="two subscriptions from one company are told apart" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.016"/>
+  <testcase name="something that stopped is left out" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.002"/>
+  <testcase name="a subscription is found with its day, price and category" classname="io.github.itzaeksia.plutus.bank.RepeatsTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

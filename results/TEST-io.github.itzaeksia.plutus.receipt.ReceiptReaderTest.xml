@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.129Z" hostname="runnervmee2he" time="0.239">
+  <properties/>
+  <testcase name="shops not on the list come from the receipt" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.046"/>
+  <testcase name="a known name is forgiven one wrong letter but not mixed up with another" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.005"/>
+  <testcase name="times, dates, weights and codes aren't prices" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.018"/>
+  <testcase name="a missed logo is made up for by the small print" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.041"/>
+  <testcase name="a town printed twice isn't the shop" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.009"/>
+  <testcase name="tilted paper keeps prices with their labels" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.033"/>
+  <testcase name="an empty or unreadable photo gives nothing, not a crash" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.0"/>
+  <testcase name="misread labels and prices still work" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.008"/>
+  <testcase name="an offer's date isn't the receipt's" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.002"/>
+  <testcase name="service is counted, even when total is printed twice" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.014"/>
+  <testcase name="an ordinary receipt" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.002"/>
+  <testcase name="savings, points and tax aren't the total" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.02"/>
+  <testcase name="cash and change aren't the total" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.01"/>
+  <testcase name="nothing on a blurry photo is certain" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.001"/>
+  <testcase name="with no label, the largest repeated price is only a guess" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.005"/>
+  <testcase name="dates in every style" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.015"/>
+  <testcase name="one lonely total is offered but not certain" classname="io.github.itzaeksia.plutus.receipt.ReceiptReaderTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

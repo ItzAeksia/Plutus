@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.security.StreamingAeadTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:16.476Z" hostname="runnervmee2he" time="0.009">
+  <properties/>
+  <testcase name="rejectsBadKeySize" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.0"/>
+  <testcase name="ciphertextDoesNotContainPlaintext" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.0"/>
+  <testcase name="detectsTruncationAtChunkBoundary" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.002"/>
+  <testcase name="detectsReorderedChunks" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.001"/>
+  <testcase name="rejectsWrongKeyAndWrongAssociatedData" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.0"/>
+  <testcase name="sameInputEncryptsDifferentlyEachTime" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.0"/>
+  <testcase name="rejectsForeignFiles" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.001"/>
+  <testcase name="roundTripsAllChunkBoundaries" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.003"/>
+  <testcase name="detectsBitFlips" classname="io.github.itzaeksia.plutus.security.StreamingAeadTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

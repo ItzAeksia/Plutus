@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.money.MoneyTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.122Z" hostname="runnervmee2he" time="0.005">
+  <properties/>
+  <testcase name="format and parse round trip" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.001"/>
+  <testcase name="sum and ordering" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="spoken form for screen readers" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.001"/>
+  <testcase name="division requires explicit rounding" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.001"/>
+  <testcase name="parses valid input" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="formats UK style" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.001"/>
+  <testcase name="toString never reveals the amount" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="fromPounds rejects fractions of a penny unless rounding is explicit" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="percent rounds explicitly" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="whole pound truncation" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="rejects invalid input" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="basic arithmetic is exact" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="overflow throws instead of wrapping" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="whole pound display rounds half up" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="the classic floating point trap does not exist" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.0"/>
+  <testcase name="plus sign is optional" classname="io.github.itzaeksia.plutus.money.MoneyTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

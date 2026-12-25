@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.bank.BankFileTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:05.743Z" hostname="runnervmee2he" time="0.101">
+  <properties/>
+  <testcase name="Lloyds, Halifax, Bank of Scotland, TSB and MBNA" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.056"/>
+  <testcase name="barclays" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.003"/>
+  <testcase name="NatWest, RBS and Ulster Bank" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.003"/>
+  <testcase name="HSBC, with no headings at all" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.006"/>
+  <testcase name="first direct and M and S" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.001"/>
+  <testcase name="card statements that write spending as a plain number" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.004"/>
+  <testcase name="Monzo, which gives the amount three times" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.002"/>
+  <testcase name="amounts in every style" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.008"/>
+  <testcase name="Revolut leaves out payments that didn't go through" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.002"/>
+  <testcase name="awkward files" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.002"/>
+  <testcase name="Co-op, Metro and Virgin use money in and money out" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.002"/>
+  <testcase name="Monzo's older layout" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.001"/>
+  <testcase name="Wise writes dates with dashes" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.001"/>
+  <testcase name="Santander, with semicolons" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.001"/>
+  <testcase name="starling" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.001"/>
+  <testcase name="American dates are noticed when a day gives them away" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.002"/>
+  <testcase name="Nationwide, with lines above the headings and the old encoding" classname="io.github.itzaeksia.plutus.bank.BankFileTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

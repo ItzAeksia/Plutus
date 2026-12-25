@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.bank.ExportTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:05.846Z" hostname="runnervmee2he" time="0.021">
+  <properties/>
+  <testcase name="spending adds up, splits and refunds included" classname="io.github.itzaeksia.plutus.bank.ExportTest" time="0.004"/>
+  <testcase name="the calendar has everything on its day" classname="io.github.itzaeksia.plutus.bank.ExportTest" time="0.012"/>
+  <testcase name="an export reads back as it was" classname="io.github.itzaeksia.plutus.bank.ExportTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

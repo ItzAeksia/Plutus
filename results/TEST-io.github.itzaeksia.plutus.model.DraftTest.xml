@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.DraftTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:13.956Z" hostname="runnervmee2he" time="0.005">
+  <properties/>
+  <testcase name="an unusual repeat opens as custom" classname="io.github.itzaeksia.plutus.model.DraftTest" time="0.001"/>
+  <testcase name="a filled in form becomes an item" classname="io.github.itzaeksia.plutus.model.DraftTest" time="0.0"/>
+  <testcase name="problems are named" classname="io.github.itzaeksia.plutus.model.DraftTest" time="0.001"/>
+  <testcase name="suggestions match the start of any word" classname="io.github.itzaeksia.plutus.model.DraftTest" time="0.002"/>
+  <testcase name="only web links are kept" classname="io.github.itzaeksia.plutus.model.DraftTest" time="0.0"/>
+  <testcase name="editing in a short month keeps the 31st" classname="io.github.itzaeksia.plutus.model.DraftTest" time="0.001"/>
+  <testcase name="editing keeps the status, id and archive" classname="io.github.itzaeksia.plutus.model.DraftTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

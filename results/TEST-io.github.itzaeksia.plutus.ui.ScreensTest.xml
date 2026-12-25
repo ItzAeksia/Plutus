@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.ui.ScreensTest" tests="35" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:16.584Z" hostname="runnervmee2he" time="13.566">
+  <properties/>
+  <testcase name="the reminders page says what needs fixing" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="3.962"/>
+  <testcase name="a receipt shows the photo beside what was read" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.631"/>
+  <testcase name="filling in the form gives a valid item" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.814"/>
+  <testcase name="an empty app explains itself" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.244"/>
+  <testcase name="a shared bill says what you pay" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.18"/>
+  <testcase name="home shows this month and what's next" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.311"/>
+  <testcase name="the cards page lists what will fail" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.163"/>
+  <testcase name="a backup needs a password typed twice" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.32"/>
+  <testcase name="details show a contract's dates, a coming price and a paid tick" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.172"/>
+  <testcase name="home in a light theme with two currencies" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.312"/>
+  <testcase name="the widget draws in the theme's colours, and hides amounts" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.349"/>
+  <testcase name="a changed price asks when it started" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.303"/>
+  <testcase name="the list filters" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.266"/>
+  <testcase name="home leads with payday once pay is added" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.304"/>
+  <testcase name="home shows left to spend once there's spending" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.291"/>
+  <testcase name="the lock hides everything" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.12"/>
+  <testcase name="a trial and contract can be set up on the form" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.356"/>
+  <testcase name="dark themes sit under dark and light under light" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.679"/>
+  <testcase name="a bill can be shared" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.386"/>
+  <testcase name="a saved receipt can be refunded or repeated" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.203"/>
+  <testcase name="spending compares pay periods and shows refunds" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.166"/>
+  <testcase name="the calendar shows a month and opens a day" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.225"/>
+  <testcase name="every kind of pay schedule can be set up" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.495"/>
+  <testcase name="a bank file nobody has seen can be put right" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.132"/>
+  <testcase name="settings open the look and pay pages" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.136"/>
+  <testcase name="a receipt can be split and given a return date" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.291"/>
+  <testcase name="details show dates, cost and history" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.162"/>
+  <testcase name="the locked data screen asks before deleting" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.123"/>
+  <testcase name="a receipt can be snapped, chosen or typed" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.238"/>
+  <testcase name="spending is listed by month and comes off what's left" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.138"/>
+  <testcase name="a bank file lists what repeats and adds what's ticked" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.228"/>
+  <testcase name="savings show what cancelling did and could do" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.198"/>
+  <testcase name="home warns about trials, contracts and cards" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.259"/>
+  <testcase name="the pay page lists each source and picks the main one" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.122"/>
+  <testcase name="large text and long names still fit" classname="io.github.itzaeksia.plutus.ui.ScreensTest" time="0.281"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

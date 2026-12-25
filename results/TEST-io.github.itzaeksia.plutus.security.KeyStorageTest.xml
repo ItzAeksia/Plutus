@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.security.KeyStorageTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.371Z" hostname="runnervmee2he" time="0.013">
+  <properties/>
+  <testcase name="deleteAllClearsDirectory" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.004"/>
+  <testcase name="destroyShredsKeyMaterial" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.002"/>
+  <testcase name="corruptedKeyFileIsReportedNotReplaced" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.002"/>
+  <testcase name="passphraseIsCreatedOnceAndReloaded" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.0"/>
+  <testcase name="differentMasterKeyCannotUnwrap" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.001"/>
+  <testcase name="encryptedFileStoreRoundTripsAndDeletes" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.001"/>
+  <testcase name="passphraseIsNeverStoredInTheClear" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.001"/>
+  <testcase name="rejectsPathTraversalIds" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.0"/>
+  <testcase name="filesCannotBeSwappedBetweenRecords" classname="io.github.itzaeksia.plutus.security.KeyStorageTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

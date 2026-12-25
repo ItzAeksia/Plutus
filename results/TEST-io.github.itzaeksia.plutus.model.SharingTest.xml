@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.SharingTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.078Z" hostname="runnervmee2he" time="0.021">
+  <properties/>
+  <testcase name="repeating a receipt starts next month" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.001"/>
+  <testcase name="return dates follow the receipt's date until picked by hand" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.006"/>
+  <testcase name="a refund counts on the day it comes back and never beats the receipt" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.001"/>
+  <testcase name="savings count payments that would have gone, for a year" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.001"/>
+  <testcase name="ten pounds split three ways rounds to the penny" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.0"/>
+  <testcase name="returns and warranties remind you, unless it's all been refunded" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.002"/>
+  <testcase name="the form checks a share and keeps it" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.001"/>
+  <testcase name="a split always adds up" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.002"/>
+  <testcase name="this pay period is compared with the same days of the last" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.001"/>
+  <testcase name="paying it all takes the whole price before payday but counts your share" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.0"/>
+  <testcase name="a payment already ticked off wasn't saved" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.002"/>
+  <testcase name="price changes and one-off amounts are shared too" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.001"/>
+  <testcase name="what if adds up each currency on its own" classname="io.github.itzaeksia.plutus.model.SharingTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.money.CurrenciesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.117Z" hostname="runnervmee2he" time="0.004">
+  <properties/>
+  <testcase name="reads what people type" classname="io.github.itzaeksia.plutus.money.CurrenciesTest" time="0.001"/>
+  <testcase name="the largest amount can't overflow a year of totals" classname="io.github.itzaeksia.plutus.money.CurrenciesTest" time="0.0"/>
+  <testcase name="writes each currency its own way" classname="io.github.itzaeksia.plutus.money.CurrenciesTest" time="0.001"/>
+  <testcase name="refuses anything unclear" classname="io.github.itzaeksia.plutus.money.CurrenciesTest" time="0.0"/>
+  <testcase name="plain numbers go back in unchanged" classname="io.github.itzaeksia.plutus.money.CurrenciesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

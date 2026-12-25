@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.data.UpgradeTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:13.661Z" hostname="runnervmee2he" time="0.287">
+  <properties/>
+  <testcase name="data from 0_3_0 comes through unchanged" classname="io.github.itzaeksia.plutus.data.UpgradeTest" time="0.085"/>
+  <testcase name="data from 0_4_0 comes through unchanged" classname="io.github.itzaeksia.plutus.data.UpgradeTest" time="0.069"/>
+  <testcase name="data from 0_1_0 comes through unchanged" classname="io.github.itzaeksia.plutus.data.UpgradeTest" time="0.057"/>
+  <testcase name="data from 0_2_0 comes through unchanged" classname="io.github.itzaeksia.plutus.data.UpgradeTest" time="0.074"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

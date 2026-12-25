@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.ScheduleTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:14.893Z" hostname="runnervmee2he" time="0.182">
+  <properties/>
+  <testcase name="twice a month and the last day" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="every kind of schedule moves forward, a day at a time over five years" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.179"/>
+  <testcase name="a moved payment with a weekend rule is found by its original date" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.001"/>
+  <testcase name="the form names what's wrong" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="council tax over ten months" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="pay on Christmas Day comes on Christmas Eve" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="working days before the last one" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="last working day avoids weekends and Christmas" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.001"/>
+  <testcase name="the form gives back the schedule it was opened with" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="yearly costs allow for skipped months" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="last Friday and second Tuesday" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="weekend rules cross month ends and differ by region" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="irregular pay is only what's typed" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <testcase name="one payment can move or change without touching the rest" classname="io.github.itzaeksia.plutus.model.ScheduleTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

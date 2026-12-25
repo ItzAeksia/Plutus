@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.data.ItemDaoTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:13.247Z" hostname="runnervmee2he" time="0.4">
+  <properties/>
+  <testcase name="everything saved comes back the same" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.043"/>
+  <testcase name="there's only ever one balance" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.038"/>
+  <testcase name="prices, ticks and snoozes are kept, and go when the item does" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.048"/>
+  <testcase name="renaming a card renames it on everything it pays for" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.057"/>
+  <testcase name="a receipt keeps its photos in order, and they go with it" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.058"/>
+  <testcase name="editing keeps the history, and deleting takes it too" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.046"/>
+  <testcase name="pausing, resuming, cancelling, archiving and restarting are all kept" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.051"/>
+  <testcase name="pay, its changes and the main choice are kept" classname="io.github.itzaeksia.plutus.data.ItemDaoTest" time="0.056"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

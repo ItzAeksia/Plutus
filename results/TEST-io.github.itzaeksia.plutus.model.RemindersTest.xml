@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.RemindersTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:14.091Z" hostname="runnervmee2he" time="0.178">
+  <properties/>
+  <testcase name="splitting time up never loses or repeats a reminder" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.163"/>
+  <testcase name="prices change from their date and not before" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.001"/>
+  <testcase name="an item can have its own days, or none" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.001"/>
+  <testcase name="reminder choices read well" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.001"/>
+  <testcase name="a trial warns three days before, sounds the alarm the day before, and has a last day" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.001"/>
+  <testcase name="the usual reminder is the day before at nine" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.0"/>
+  <testcase name="a contract says when to upgrade, when to tell them, and when it ends" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.001"/>
+  <testcase name="a card lists only what will really fail" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.002"/>
+  <testcase name="starting a trial sets the first payment, and card numbers are refused" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.0"/>
+  <testcase name="ticking off a payment takes it out of what's still to leave" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.003"/>
+  <testcase name="deadlines show the next thing to do" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.002"/>
+  <testcase name="reminders follow a moved payment and skip ones already dealt with" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.0"/>
+  <testcase name="editing the price can start today or correct a mistake" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.0"/>
+  <testcase name="snoozing is three hours but never the middle of the night" classname="io.github.itzaeksia.plutus.model.RemindersTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

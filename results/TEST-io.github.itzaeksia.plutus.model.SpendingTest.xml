@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.SpendingTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:15.101Z" hostname="runnervmee2he" time="0.005">
+  <properties/>
+  <testcase name="the same receipt twice is noticed" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.0"/>
+  <testcase name="a shop goes where it went last time" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.0"/>
+  <testcase name="nothing typed is ever overwritten" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.0"/>
+  <testcase name="spending comes off what's left, but not twice" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.0"/>
+  <testcase name="what's read fills the form and says what to check" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.0"/>
+  <testcase name="saving needs a shop and a total, and keeps when it was added" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.0"/>
+  <testcase name="a different photo replaces what the last one filled in" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.0"/>
+  <testcase name="months add up by currency" classname="io.github.itzaeksia.plutus.model.SpendingTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

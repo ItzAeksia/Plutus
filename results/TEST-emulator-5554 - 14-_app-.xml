@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="io.github.itzaeksia.plutus.DialogsTest" tests="14" failures="0" errors="0" skipped="0" time="54.767" timestamp="2026-12-25T00:01:10" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="aCardNeedsANameAndDateButNeverItsNumber" classname="io.github.itzaeksia.plutus.DialogsTest" time="3.623" />
+  <testcase name="aBillCanBeTickedOff" classname="io.github.itzaeksia.plutus.DialogsTest" time="1.023" />
+  <testcase name="aBalanceCanBeCleared" classname="io.github.itzaeksia.plutus.DialogsTest" time="0.692" />
+  <testcase name="aBalanceCanBeOverdrawn" classname="io.github.itzaeksia.plutus.DialogsTest" time="1.304" />
+  <testcase name="onePaydayCanBeSetToNothing" classname="io.github.itzaeksia.plutus.DialogsTest" time="1.514" />
+  <testcase name="aBillRemindsOnceAndCanBeTickedOff" classname="io.github.itzaeksia.plutus.NotificationsTest" time="2.49" />
+  <testcase name="aTrialUsesTheAlarmSoundThenSnoozesOrCancels" classname="io.github.itzaeksia.plutus.NotificationsTest" time="4.116" />
+  <testcase name="aRealAlarmWakesTheApp" classname="io.github.itzaeksia.plutus.NotificationsTest" time="6.547" />
+  <testcase name="restartingThePhoneDoesNotRepeatOrBreakAnything" classname="io.github.itzaeksia.plutus.NotificationsTest" time="2.108" />
+  <testcase name="addsSomethingAndStoresItEncrypted" classname="io.github.itzaeksia.plutus.OnPhoneTest" time="4.992" />
+  <testcase name="aSidewaysPhotoIsTurnedAndItsDetailsLeftBehind" classname="io.github.itzaeksia.plutus.ReceiptPhotoTest" time="5.697" />
+  <testcase name="aBackupComesBackOnTheRealDatabase" classname="io.github.itzaeksia.plutus.ReceiptPhotoTest" time="10.937" />
+  <testcase name="aPhotoIsEncryptedAndRead" classname="io.github.itzaeksia.plutus.ReceiptPhotoTest" time="5.17" />
+  <testcase name="aLongReceiptInTwoPhotosReadsAsOne" classname="io.github.itzaeksia.plutus.ReceiptPhotoTest" time="3.738" />
+</testsuite>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.plutus.model.PayTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T23:58:13.963Z" hostname="runnervmee2he" time="0.124">
+  <properties/>
+  <testcase name="blank amounts still give the outgoings side" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.003"/>
+  <testcase name="other currencies are listed but never mixed in" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <testcase name="a payday set to zero is passed over" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <testcase name="the next payday comes from any source" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <testcase name="every day of a year has a next payday, and it's the right one" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.093"/>
+  <testcase name="both sources paying on the same day" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <testcase name="the main source sets the period and other pay adds to it" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <testcase name="the period doesn't change part way through" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.018"/>
+  <testcase name="pay can be blank but not nonsense" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.002"/>
+  <testcase name="irregular pay with nothing typed ahead has no next payday" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <testcase name="a typed balance takes over until the next main payday" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <testcase name="without a choice, the first source added is the main one" classname="io.github.itzaeksia.plutus.model.PayTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
